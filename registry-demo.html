@@ -46,7 +46,7 @@ main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 <div class="top">
   <span class="logo"><img id="logo" alt="Warriors Center Memphis logo"></span>
   <div class="grow"><h1>Resident registry</h1><div class="sub" id="who">Warriors Center Memphis · Bootcamp Director view</div></div>
-  <label style="color:#fff;margin:0;font-size:13px;display:flex;align-items:center;gap:6px">Viewing as<select id="role" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)"><option value="dir" style="color:#1b2620">Bootcamp Director</option><option value="exec" style="color:#1b2620">Executive</option></select></label>
+  <label style="color:#fff;margin:0;font-size:13px;display:flex;align-items:center;gap:6px">Viewing as<select id="role" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)"><option value="dir" style="color:#1b2620">Bootcamp Director</option><option value="exec" style="color:#1b2620">Executive</option><option value="staff" style="color:#1b2620">Staffing (Holly)</option></select></label>
   <button id="reset" title="Restore the starting demo data">Reset demo</button>
 </div>
 <nav class="tabs" id="tabs">
@@ -492,7 +492,7 @@ function reports(){
   if($('#rf')){$('#rf').onchange=e=>{ui.rf=e.target.value;reports()};$('#rt').onchange=e=>{ui.rt=e.target.value;reports()}}
   $('#rcp').onclick=()=>{navigator.clipboard.writeText(flat.map(r=>r.join('\t')).join('\n')).then(()=>$('#rcm').textContent='Copied. Paste into Excel.',()=>$('#rcm').textContent='Copy was blocked here.')};
 }
-function applyRole(){const ex=isExec();$('#who').textContent=ex?'Warriors Center USA · Executive view, all centers':'Warriors Center Memphis · Bootcamp Director view';document.querySelectorAll('[href="#exec"]').forEach(a=>a.style.display=ex?'':'none');$('#role').value=ex?'exec':'dir'}
+function applyRole(){const ex=isExec(),st=S.role==='staff';$('#who').textContent=ex?'Warriors Center USA · Executive view, all centers':st?'Warriors Center USA · Staffing view: event rosters only':'Warriors Center Memphis · Bootcamp Director view';document.querySelectorAll('#tabs a').forEach(a=>{const k=a.getAttribute('href');a.style.display=(k==='#exec'&&!ex)||(st&&k!=='#events')?'none':''});$('#role').value=S.role||'dir'}
 
 /* ---------- EVENTS (made-up data) ---------- */
 function seedEvents(S){const act=Object.values(S.persons).filter(p=>p.active&&p.rank!=='PRE');const crew=act.filter(p=>p.role!=='Help Staff'&&p.role!=='Graduate'),lead=act.filter(p=>p.role==='Help Staff'||p.role==='Graduate');
@@ -506,7 +506,7 @@ const evConflict=(p,ev)=>S.events.some(o=>o.id!==ev.id&&o.date===ev.date&&o.rost
 const hrs=(a,b)=>{const t=s=>{const m=String(s).toLowerCase().match(/(\d+)(?::(\d+))?\s*(am|pm)?/);if(!m)return 0;let H=+m[1]%12;if(m[3]==='pm')H+=12;return H+(+(m[2]||0))/60};let d=t(b)-t(a);if(d<0)d+=24;return Math.round(d*100)/100};
 function events(){
   if(!S.events){seedEvents(S);save()}
-  const ex=isExec(),ev=ui.evId&&S.events.find(e=>e.id===ui.evId);
+  const ex=isExec()||S.role==='staff',ev=ui.evId&&S.events.find(e=>e.id===ui.evId);
   if(ui.evMode==='post'){const cs=evCenters();
     V().innerHTML=`<div class="card" style="max-width:760px"><h3>Post an event</h3><p class="sm mut">Holly fills this in on her phone. Every director sees it the moment it is saved.</p><form id="pf"><div class="grid2">
     <div><label for="e_v">Vendor</label><input id="e_v" required value="Best Security"></div><div><label for="e_n">Event</label><input id="e_n" required placeholder="Event name"></div>
@@ -541,8 +541,10 @@ function events(){
     <div class="row" style="margin-top:12px">${r.status==='Draft'?'<button class="pri" id="rsub">Submit roster to Holly</button>':''}${r.status==='Submitted'&&ex?'<button class="pri" id="rfin">Mark final (Holly)</button>':''}${r.status==='Submitted'&&!ex?'<span class="sm mut">Submitted. Holly marks it final.</span>':''}</div>
     ${ui.subFor?`<div class="msg w">Choose a replacement for ${esc(fullName(P(ui.subFor)))} from the list.</div>`:''}</div>
     <div class="card"><h3>${ui.subFor?'Choose the replacement':'Available at Memphis'}</h3><p class="sm mut">Everyone in residence except PRE. Tap to add.</p><div style="max-height:440px;overflow:auto">${pool.map(p=>`<div class="li" data-add="${p.id}" style="cursor:pointer">${av(p)}<span class="grow">${esc(fullName(p))} <span class="sm mut">· ${esc(p.role==='Resident'?p.rank:p.role)}</span> ${flag(p)}</span><span class="sm" style="color:var(--ev)">Add</span></div>`).join('')}</div></div></div>`}
-  if(ex){const cs=evCenters();const all=cs.flatMap(c=>c==='Memphis'?sel.map(p=>({c,name:fullName(p),lead:isLead(p),ssn:p.ssn?'XXX-XX-'+p.ssn.slice(-4):'Pending SNAP'})):fakeRoster(ev,c).map(x=>Object.assign({c},x)));
+  if(ex){const cs=evCenters();window._evAll=null;const all=cs.flatMap(c=>c==='Memphis'?sel.map(p=>({c,name:fullName(p),lead:isLead(p),ssn:p.ssn?'XXX-XX-'+p.ssn.slice(-4):'Pending SNAP'})):fakeRoster(ev,c).map(x=>Object.assign({c},x)));
+    window._evAll=all;
     body+=`<div class="card" style="margin-top:12px"><h3>Holly's view: every center</h3><table><thead><tr><th>Center</th><th style="text-align:right">Needed</th><th style="text-align:right">Assigned</th><th>Status</th></tr></thead><tbody>${cs.map(c=>{const n=ev.needs[c]||[0,0],a=c==='Memphis'?sel.length:n[0]+n[1];return `<tr><td>${c}</td><td style="text-align:right">${n[0]+n[1]}</td><td style="text-align:right">${a}</td><td>${c==='Memphis'?r.status:(n[0]+n[1]?'Submitted':'Not needed')}</td></tr>`}).join('')}</tbody></table>
+    <h3 style="margin-top:14px">Combined roster (${all.length})</h3><p class="sm mut">Every name submitted by every center, updated as directors substitute.</p><div style="max-height:320px;overflow:auto"><table><thead><tr><th>Center</th><th>Name</th><th>Role</th><th>Roster</th></tr></thead><tbody>${all.map(x=>`<tr><td>${x.c}</td><td>${esc(x.name)}</td><td>${x.lead?'Leader':'Worker'}</td><td>${x.c==='Memphis'?r.status:'Submitted'}</td></tr>`).join('')}</tbody></table></div><div class="row" style="margin-top:8px"><button id="rcx">Copy for Excel</button>${ev.idReq?'':'<button id="rvn">Send names to vendor</button>'}<span class="sm mut" id="rcxm"></span></div>
     ${ev.idReq?`<h3 style="margin-top:14px">Identification list for ${esc(ev.vendor)}</h3><p class="sm mut">Only people assigned to this event, only for vendors that require it. Sent through a secure link that expires, never as an email attachment. Shown masked here.</p><div style="max-height:260px;overflow:auto"><table><thead><tr><th>Center</th><th>Name</th><th>SSN</th></tr></thead><tbody>${all.map(x=>`<tr><td>${x.c}</td><td>${esc(x.name)}${x.lead?' (leader)':''}</td><td>${esc(x.ssn)}</td></tr>`).join('')}</tbody></table></div><button id="idl" style="margin-top:8px">Send secure list to vendor</button><span class="sm mut" id="idm"></span>`:''}
     <p class="sm mut" style="margin-top:8px">Other centers' rosters are made-up sample data.</p></div>`}
   V().innerHTML=head+body;
@@ -552,6 +554,8 @@ function events(){
   V().querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const id=b.dataset.add;if(ui.subFor){r.ids=r.ids.map(x=>x===ui.subFor?id:x);r.subs.push(`${fullName(P(id))} for ${fullName(P(ui.subFor))}, ${fmt(TODAY)}`);ui.subFor=null}else r.ids.push(id);save();events()});
   if($('#rsub'))$('#rsub').onclick=()=>{r.status='Submitted';save();events()};
   if($('#rfin'))$('#rfin').onclick=()=>{r.status='Final';save();events()};
+  if($('#rcx'))$('#rcx').onclick=()=>{const rows=[['Center','Name','Role'],...(window._evAll||[]).map(x=>[x.c,x.name,x.lead?'Leader':'Worker'])];navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n')).then(()=>$('#rcxm').textContent=' Copied. Paste into Excel.',()=>$('#rcxm').textContent=' Copy was blocked here.')};
+  if($('#rvn'))$('#rvn').onclick=()=>{$('#rcxm').textContent=' In the live system this emails the vendor a names-only list, with no SSNs, and logs who sent it.'};
   if($('#idl'))$('#idl').onclick=()=>{$('#idm').textContent=' In the live system this creates an expiring secure link for the vendor and logs who sent it.'};
   if($('#hsv'))$('#hsv').onclick=()=>{const exm={};V().querySelectorAll('[data-x]').forEach(i=>{if(i.value.trim())exm[i.dataset.x]=i.value.trim()});ev.hours={start:$('#hs').value,end:$('#he').value,ex:exm};sel.forEach(p=>addHist(p.id,`Event worked: ${ev.name} (${ev.vendor})`,'Event leader'));save();events()};
 }
@@ -571,9 +575,9 @@ const active=()=>Object.values(S.persons).filter(p=>p.active);
 /* ---------- router ---------- */
 const views={exec,today,arrival,packet,beds,residents,scan,events,reports,badges,setup};
 let ui={loc:'Center',sel:null,pend:[],warnReason:'',arr:{step:1},prof:null,q:'',session:null,last:null,setupLoc:'Center',census:false};
-function go(){if(document.body.classList.contains('locked')&&location.hash!=='#packet'){location.hash='#packet';return}const h=(location.hash||'#today').slice(1);const v=views[h]?h:'today';document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));views[v]();}
+function go(){if(S.role==='staff'&&location.hash!=='#events'){location.hash='#events';return}if(document.body.classList.contains('locked')&&location.hash!=='#packet'){location.hash='#packet';return}const h=(location.hash||'#today').slice(1);const v=views[h]?h:'today';document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));views[v]();}
 window.addEventListener('hashchange',go);
-$('#role').onchange=e=>{S.role=e.target.value;ui.rc=null;ui.ec=null;save();applyRole();location.hash=S.role==='exec'?'#exec':'#today';go()};
+$('#role').onchange=e=>{S.role=e.target.value;ui.rc=null;ui.ec=null;save();applyRole();location.hash=S.role==='exec'?'#exec':S.role==='staff'?'#events':'#today';go()};
 $('#reset').onclick=()=>{const rl=S.role;S=seed();S.role=rl;save();ui.pend=[];ui.sel=null;ui.arr={step:1};ui.prof=null;go()};
 
 /* ---------- TODAY ---------- */
