@@ -499,8 +499,11 @@ function seedEvents(S){const act=Object.values(S.persons).filter(p=>p.active&&p.
   S.events=[{id:'ev1',vendor:'Best Security',name:'University of Memphis basketball',date:addD(TODAY,2),report:'4:00 pm',leave:'3:15 pm',uniform:'Black pants and black shoes; vendor provides shirt',idReq:true,needs:{'Memphis':[12,2],'Bolivar':[6,1],'Olive Branch':[4,1],'Hardeman County':[2,0],'New Albany':[3,0]},rosters:{Memphis:{ids:crew.slice(20,27).map(p=>p.id).concat([lead[0].id]),status:'Draft',subs:[]}},hours:null},
    {id:'ev2',vendor:'River City Event Staffing',name:'Riverfront holiday festival cleanup',date:addD(TODAY,-1),report:'7:00 am',leave:'6:30 am',uniform:'Work clothes, closed-toe shoes',idReq:false,needs:{'Memphis':[8,1],'Bolivar':[4,1],'Olive Branch':[0,0],'Hardeman County':[0,0],'New Albany':[0,0]},rosters:{Memphis:{ids:crew.slice(30,38).map(p=>p.id).concat([lead[1].id]),status:'Final',subs:[]}},hours:null}];
   S.noclear={'Best Security':[crew[27].id]};S.leadAmt=20;
-  Object.values(S.persons).forEach(p=>{p.canLead=p.role==='Help Staff'||p.role==='Graduate'||p.rank==='E-8'||p.rank==='E-9';p.payType=(p.role==='Help Staff'||p.role==='Graduate')?'Payroll':''});
-  S.events[0].rosters.Memphis.leaders=[lead[0].id];S.events[1].rosters.Memphis.leaders=[lead[1].id]}
+  Object.values(S.persons).forEach(p=>{p.canLead=false;p.payType=p.role==='Help Staff'?'Payroll':''});
+  const grads=lead.filter(p=>p.role==='Graduate'),e9=act.filter(p=>p.rank==='E-9');
+  [lead[0],lead[1],lead[2],grads[0],e9[0]].filter(Boolean).forEach(p=>p.canLead=true);
+  S.events[0].rosters.Memphis.leaders=[lead[0].id];S.events[1].rosters.Memphis.leaders=[lead[1].id];
+  if(grads[1])S.events[0].rosters.Memphis.ids.push(grads[1].id);if(lead[3])S.events[0].rosters.Memphis.ids.push(lead[3].id)}
 const evCenters=()=>CENTERS.map(c=>c.n);
 const fakeRoster=(ev,c)=>{if(c==='Memphis')return null;const R=rng(ev.id.length*97+c.length*13+ev.date.length),w=CENTERS.find(x=>x.n===c).w,n=ev.needs[c]||[0,0],out=[];for(let i=0;i<n[0]+n[1];i++)out.push({name:(w?WF:FIRST)[Math.floor(R()*(w?WF.length:FIRST.length))]+' '+LAST[Math.floor(R()*LAST.length)],lead:i>=n[0],ssn:'XXX-XX-'+String(1000+Math.floor(R()*8999))});return out};
 let curR=null;const isLead=p=>!!(curR&&(curR.leaders||[]).includes(p.id));
@@ -566,7 +569,7 @@ function events(){
 }
 
 /* ---------- state ---------- */
-const KEY='wc_registry_demo_v5';
+const KEY='wc_registry_demo_v6';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.persons)S=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
