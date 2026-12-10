@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Warriors Center registry demo</title>
-<meta name="claude:search" content="An interactive demo of a residential program registry, with an executive view across five centers and sample reports. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, and check residents into classes by scanning badge QR codes. It looks like a working staff app with made-up residents.">
+<meta name="claude:search" content="An interactive demo of a residential program registry, with an executive view across five centers, event rosters, and sample reports. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, and check residents into classes by scanning badge QR codes. It looks like a working staff app with made-up residents.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, capable staff tool; IDEA: the nightly bed census sheet made live;
@@ -50,7 +50,7 @@ main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 60px}
   <button id="reset" title="Restore the starting demo data">Reset demo</button>
 </div>
 <nav class="tabs" id="tabs">
-  <a href="#exec">Executive</a><a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#scan">Class scan</a><a href="#reports">Reports</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
+  <a href="#exec">Executive</a><a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#scan">Class scan</a><a href="#events">Events</a><a href="#reports">Reports</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
 </nav>
 <main>
 <p class="note">Demo with made-up residents. Room layout follows the Memphis bed census; bunk positions are examples.</p>
@@ -178,6 +178,7 @@ function seed(){
   const f3=mk('Graduate','Graduate',null,0,{first:'Calvin',last:'Reed',dob:'1985-02-27',active:false,bed:null,exit:{date:addD(TODAY,-300),type:'Graduated',eligible:null},entry:addD(TODAY,-760)});
   const pre=people.filter(p=>p.rank==='PRE');seedPacket(pre[0],'full');seedPacket(pre[1],'some');
   const f1p=Object.values(S.persons).find(p=>p.first==='Darnell');if(f1p)f1p.ssn='900-55-1234';
+  seedEvents(S);
   S.cap0=capacity(S);
   return S;
 }
@@ -493,8 +494,70 @@ function reports(){
 }
 function applyRole(){const ex=isExec();$('#who').textContent=ex?'Warriors Center USA · Executive view, all centers':'Warriors Center Memphis · Bootcamp Director view';document.querySelectorAll('[href="#exec"]').forEach(a=>a.style.display=ex?'':'none');$('#role').value=ex?'exec':'dir'}
 
+/* ---------- EVENTS (made-up data) ---------- */
+function seedEvents(S){const act=Object.values(S.persons).filter(p=>p.active&&p.rank!=='PRE');const crew=act.filter(p=>p.role!=='Help Staff'&&p.role!=='Graduate'),lead=act.filter(p=>p.role==='Help Staff'||p.role==='Graduate');
+  S.events=[{id:'ev1',vendor:'Best Security',name:'University of Memphis basketball',date:addD(TODAY,2),report:'4:00 pm',leave:'3:15 pm',uniform:'Black pants and black shoes; vendor provides shirt',idReq:true,needs:{'Memphis':[12,2],'Bolivar':[6,1],'Olive Branch':[4,1],'Hardeman County':[2,0],'New Albany':[3,0]},rosters:{Memphis:{ids:crew.slice(20,27).map(p=>p.id).concat([lead[0].id]),status:'Draft',subs:[]}},hours:null},
+   {id:'ev2',vendor:'River City Event Staffing',name:'Riverfront holiday festival cleanup',date:addD(TODAY,-1),report:'7:00 am',leave:'6:30 am',uniform:'Work clothes, closed-toe shoes',idReq:false,needs:{'Memphis':[8,1],'Bolivar':[0,0],'Olive Branch':[0,0],'Hardeman County':[0,0],'New Albany':[0,0]},rosters:{Memphis:{ids:crew.slice(30,38).map(p=>p.id).concat([lead[1].id]),status:'Final',subs:[]}},hours:null}];
+  S.noclear={'Best Security':[crew[27].id]}}
+const evCenters=()=>CENTERS.map(c=>c.n);
+const fakeRoster=(ev,c)=>{if(c==='Memphis')return null;const R=rng(ev.id.length*97+c.length*13+ev.date.length),w=CENTERS.find(x=>x.n===c).w,n=ev.needs[c]||[0,0],out=[];for(let i=0;i<n[0]+n[1];i++)out.push({name:(w?WF:FIRST)[Math.floor(R()*(w?WF.length:FIRST.length))]+' '+LAST[Math.floor(R()*LAST.length)],lead:i>=n[0],ssn:'XXX-XX-'+String(1000+Math.floor(R()*8999))});return out};
+const isLead=p=>p.role==='Help Staff'||p.role==='Graduate';
+const evConflict=(p,ev)=>S.events.some(o=>o.id!==ev.id&&o.date===ev.date&&o.rosters.Memphis&&o.rosters.Memphis.ids.includes(p.id));
+const hrs=(a,b)=>{const t=s=>{const m=String(s).toLowerCase().match(/(\d+)(?::(\d+))?\s*(am|pm)?/);if(!m)return 0;let H=+m[1]%12;if(m[3]==='pm')H+=12;return H+(+(m[2]||0))/60};let d=t(b)-t(a);if(d<0)d+=24;return Math.round(d*100)/100};
+function events(){
+  if(!S.events){seedEvents(S);save()}
+  const ex=isExec(),ev=ui.evId&&S.events.find(e=>e.id===ui.evId);
+  if(ui.evMode==='post'){const cs=evCenters();
+    V().innerHTML=`<div class="card" style="max-width:760px"><h3>Post an event</h3><p class="sm mut">Holly fills this in on her phone. Every director sees it the moment it is saved.</p><form id="pf"><div class="grid2">
+    <div><label for="e_v">Vendor</label><input id="e_v" required value="Best Security"></div><div><label for="e_n">Event</label><input id="e_n" required placeholder="Event name"></div>
+    <div><label for="e_d">Date</label><input id="e_d" type="date" required value="${addD(TODAY,3)}"></div><div><label for="e_r">Report time</label><input id="e_r" value="5:00 pm"></div>
+    <div><label for="e_l">Leave center at</label><input id="e_l" value="4:15 pm"></div><div><label for="e_u">Uniform</label><input id="e_u" value="Black pants and black shoes"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:12px 0"><input type="checkbox" id="e_id" style="width:20px;min-height:20px" checked> Vendor requires identification for screening</label>
+    <table><thead><tr><th>Center</th><th>Workers needed</th><th>Leaders needed</th></tr></thead><tbody>${cs.map((c,i)=>`<tr><td>${c}</td><td><input type="number" min="0" id="nc${i}" value="${[10,6,3,2,3][i]}" style="max-width:90px"></td><td><input type="number" min="0" id="nl${i}" value="${[2,1,1,0,0][i]}" style="max-width:90px"></td></tr>`).join('')}</tbody></table>
+    <div class="row" style="margin-top:12px"><button class="pri">Post event</button><button type="button" id="px">Cancel</button></div></form></div>`;
+    $('#px').onclick=()=>{ui.evMode=null;events()};
+    $('#pf').onsubmit=e=>{e.preventDefault();const needs={};cs.forEach((c,i)=>needs[c]=[+$('#nc'+i).value||0,+$('#nl'+i).value||0]);const id='ev'+Date.now();
+      S.events.unshift({id,vendor:$('#e_v').value.trim(),name:$('#e_n').value.trim(),date:$('#e_d').value,report:$('#e_r').value,leave:$('#e_l').value,uniform:$('#e_u').value,idReq:$('#e_id').checked,needs,rosters:{Memphis:{ids:[],status:'Draft',subs:[]}},hours:null});save();ui.evMode=null;ui.evId=id;events()};return}
+  if(!ev){
+    V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Events</h2><button class="pri" id="np">Post an event${ex?'':' (Holly)'}</button></div>
+    <div style="display:grid;gap:10px">${S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>{const r=e.rosters.Memphis||{ids:[],status:'Draft'},n=e.needs.Memphis||[0,0],past=e.date<=TODAY;
+      return `<div class="card row" style="cursor:pointer" data-ev="${e.id}"><div class="grow"><b>${esc(e.name)}</b><div class="sm mut">${esc(e.vendor)} · ${fmt(e.date)} · report ${esc(e.report)}${e.idReq?' · ID required':''}</div></div>
+      <span class="pill ${r.ids.length>=n[0]+n[1]?'':'w'}">Memphis ${r.ids.length} of ${n[0]+n[1]}</span><span class="pill ${r.status==='Final'?'':'g'}">${r.status}</span>${past?`<span class="pill ${e.hours?'':'b'}">${e.hours?'Hours recorded':'Hours needed'}</span>`:''}</div>`}).join('')}</div>`;
+    $('#np').onclick=()=>{ui.evMode='post';events()};V().querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ui.evId=b.dataset.ev;ui.evMode=null;events()});return}
+  const r=ev.rosters.Memphis||(ev.rosters.Memphis={ids:[],status:'Draft',subs:[]}),need=ev.needs.Memphis||[0,0],sel=r.ids.map(P).filter(Boolean),nc=sel.filter(p=>!isLead(p)).length,nl=sel.filter(isLead).length,past=ev.date<=TODAY;
+  const head=`<button id="eb" style="margin-bottom:10px">← All events</button><div class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><h2>${esc(ev.name)}</h2><div class="mut">${esc(ev.vendor)} · ${fmt(ev.date)} · leave ${esc(ev.leave)}, report ${esc(ev.report)}</div><div class="sm mut">${esc(ev.uniform)}</div></div>${ev.idReq?'<span class="pill w">ID required</span>':''}<span class="pill ${r.status==='Final'?'':'g'}">Memphis roster: ${r.status}</span></div></div>`;
+  let body='';
+  if(past&&r.status==='Final'){const H=ev.hours||{start:'7:00 am',end:'2:30 pm',ex:{}};
+    body=`<div class="card"><h3>Event hours and event CSA</h3><p class="sm mut">The leader enters one start and end time for the whole crew, then edits only the exceptions.</p>
+    <div class="row"><div><label for="hs">Start</label><input id="hs" value="${esc(H.start)}" style="max-width:120px"></div><div><label for="he">End</label><input id="he" value="${esc(H.end)}" style="max-width:120px"></div><span class="grow"></span><span class="sm mut">Default event CSA: $5 for 8 hours or less, $10 for longer</span></div>
+    <table style="margin-top:10px"><thead><tr><th>Name</th><th>Left early at</th><th style="text-align:right">Hours</th><th style="text-align:right">Event CSA</th><th>Initials</th></tr></thead><tbody>${sel.map(p=>{const out=H.ex[p.id]||'',h=hrs(H.start,out||H.end),amt=h>8?10:5;return `<tr><td>${esc(fullName(p))}${isLead(p)?' <span class="pill">Leader</span>':''}</td><td><input data-x="${p.id}" value="${esc(out)}" placeholder="Stayed" style="max-width:110px;min-height:34px"></td><td style="text-align:right">${h}</td><td style="text-align:right">${isLead(p)?'Payroll':'$'+amt}</td><td style="border-bottom:1px solid var(--mut);min-width:60px"></td></tr>`}).join('')}</tbody></table>
+    <div class="row" style="margin-top:12px"><button class="pri" id="hsv">Save hours</button>${ev.hours?`<span class="pill">Saved · ${sel.filter(p=>!isLead(p)).length} residents · $${sel.filter(p=>!isLead(p)).reduce((a,p)=>a+(hrs(ev.hours.start,ev.hours.ex[p.id]||ev.hours.end)>8?10:5),0)} event CSA</span>`:''}</div>
+    <p class="sm mut" style="margin-top:10px">Residents initial the printed sheet when paid. In the live system these hours also become work records that bill the vendor, split revenue among centers by hours worked, and post the total to the center's CSA expense; leaders' hours go to payroll at their hourly rate.</p></div>`}
+  else{const pool=active().filter(p=>p.rank!=='PRE'&&!r.ids.includes(p.id)&&p.bed&&R(B(p.bed).room).loc==='Center').sort((a,b)=>a.last.localeCompare(b.last));
+    const flag=p=>(S.noclear[ev.vendor]||[]).includes(p.id)?'<span class="pill b">Did not clear this vendor’s screening</span>':evConflict(p,ev)?'<span class="pill w">On another event that day</span>':'';
+    body=`<div class="two"><div class="card"><h3>Memphis roster</h3><div class="row" style="margin:6px 0 10px"><span class="pill ${nc>=need[0]?'':'w'}">Workers ${nc} of ${need[0]}</span><span class="pill ${nl>=need[1]?'':'w'}">Leaders ${nl} of ${need[1]}</span></div>
+    ${sel.map(p=>`<div class="li">${av(p)}<span class="grow">${esc(fullName(p))} <span class="sm mut">· ${esc(p.role==='Resident'?p.rank:p.role)}</span>${isLead(p)?' <span class="pill">Leader</span>':''}</span>${r.status==='Final'?`<button data-sub="${p.id}">Substitute</button>`:`<button data-rm="${p.id}">Remove</button>`}</div>`).join('')||'<p class="mut">Nobody yet. Choose from the list.</p>'}
+    ${r.subs.length?`<p class="sm mut" style="margin-top:8px">Substitutions: ${r.subs.map(s=>esc(s)).join('; ')}</p>`:''}
+    <div class="row" style="margin-top:12px">${r.status==='Draft'?'<button class="pri" id="rsub">Submit roster to Holly</button>':''}${r.status==='Submitted'&&ex?'<button class="pri" id="rfin">Mark final (Holly)</button>':''}${r.status==='Submitted'&&!ex?'<span class="sm mut">Submitted. Holly marks it final.</span>':''}</div>
+    ${ui.subFor?`<div class="msg w">Choose a replacement for ${esc(fullName(P(ui.subFor)))} from the list.</div>`:''}</div>
+    <div class="card"><h3>${ui.subFor?'Choose the replacement':'Available at Memphis'}</h3><p class="sm mut">Everyone in residence except PRE. Tap to add.</p><div style="max-height:440px;overflow:auto">${pool.map(p=>`<div class="li" data-add="${p.id}" style="cursor:pointer">${av(p)}<span class="grow">${esc(fullName(p))} <span class="sm mut">· ${esc(p.role==='Resident'?p.rank:p.role)}</span> ${flag(p)}</span><span class="sm" style="color:var(--ev)">Add</span></div>`).join('')}</div></div></div>`}
+  if(ex){const cs=evCenters();const all=cs.flatMap(c=>c==='Memphis'?sel.map(p=>({c,name:fullName(p),lead:isLead(p),ssn:p.ssn?'XXX-XX-'+p.ssn.slice(-4):'Pending SNAP'})):fakeRoster(ev,c).map(x=>Object.assign({c},x)));
+    body+=`<div class="card" style="margin-top:12px"><h3>Holly's view: every center</h3><table><thead><tr><th>Center</th><th style="text-align:right">Needed</th><th style="text-align:right">Assigned</th><th>Status</th></tr></thead><tbody>${cs.map(c=>{const n=ev.needs[c]||[0,0],a=c==='Memphis'?sel.length:n[0]+n[1];return `<tr><td>${c}</td><td style="text-align:right">${n[0]+n[1]}</td><td style="text-align:right">${a}</td><td>${c==='Memphis'?r.status:(n[0]+n[1]?'Submitted':'Not needed')}</td></tr>`}).join('')}</tbody></table>
+    ${ev.idReq?`<h3 style="margin-top:14px">Identification list for ${esc(ev.vendor)}</h3><p class="sm mut">Only people assigned to this event, only for vendors that require it. Sent through a secure link that expires, never as an email attachment. Shown masked here.</p><div style="max-height:260px;overflow:auto"><table><thead><tr><th>Center</th><th>Name</th><th>SSN</th></tr></thead><tbody>${all.map(x=>`<tr><td>${x.c}</td><td>${esc(x.name)}${x.lead?' (leader)':''}</td><td>${esc(x.ssn)}</td></tr>`).join('')}</tbody></table></div><button id="idl" style="margin-top:8px">Send secure list to vendor</button><span class="sm mut" id="idm"></span>`:''}
+    <p class="sm mut" style="margin-top:8px">Other centers' rosters are made-up sample data.</p></div>`}
+  V().innerHTML=head+body;
+  $('#eb').onclick=()=>{ui.evId=null;ui.subFor=null;events()};
+  V().querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{r.ids=r.ids.filter(x=>x!==b.dataset.rm);save();events()});
+  V().querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{ui.subFor=b.dataset.sub;events()});
+  V().querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const id=b.dataset.add;if(ui.subFor){r.ids=r.ids.map(x=>x===ui.subFor?id:x);r.subs.push(`${fullName(P(id))} for ${fullName(P(ui.subFor))}, ${fmt(TODAY)}`);ui.subFor=null}else r.ids.push(id);save();events()});
+  if($('#rsub'))$('#rsub').onclick=()=>{r.status='Submitted';save();events()};
+  if($('#rfin'))$('#rfin').onclick=()=>{r.status='Final';save();events()};
+  if($('#idl'))$('#idl').onclick=()=>{$('#idm').textContent=' In the live system this creates an expiring secure link for the vendor and logs who sent it.'};
+  if($('#hsv'))$('#hsv').onclick=()=>{const exm={};V().querySelectorAll('[data-x]').forEach(i=>{if(i.value.trim())exm[i.dataset.x]=i.value.trim()});ev.hours={start:$('#hs').value,end:$('#he').value,ex:exm};sel.forEach(p=>addHist(p.id,`Event worked: ${ev.name} (${ev.vendor})`,'Event leader'));save();events()};
+}
+
 /* ---------- state ---------- */
-const KEY='wc_registry_demo_v3';
+const KEY='wc_registry_demo_v4';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.persons)S=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -506,7 +569,7 @@ const addHist=(id,t,by)=>S.hist.push({d:TODAY,id,t,by:by||'Bootcamp director'});
 const active=()=>Object.values(S.persons).filter(p=>p.active);
 
 /* ---------- router ---------- */
-const views={exec,today,arrival,packet,beds,residents,scan,reports,badges,setup};
+const views={exec,today,arrival,packet,beds,residents,scan,events,reports,badges,setup};
 let ui={loc:'Center',sel:null,pend:[],warnReason:'',arr:{step:1},prof:null,q:'',session:null,last:null,setupLoc:'Center',census:false};
 function go(){if(document.body.classList.contains('locked')&&location.hash!=='#packet'){location.hash='#packet';return}const h=(location.hash||'#today').slice(1);const v=views[h]?h:'today';document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));views[v]();}
 window.addEventListener('hashchange',go);
@@ -542,11 +605,14 @@ function today(){
   <h3 style="margin-top:16px">Needs attention</h3>
   ${a.filter(p=>!p.bed).map(p=>`<div class="li"><span class="pill w">No bed</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
   ${a.filter(p=>p.bed&&B(p.bed).pos==='Cot').map(p=>`<div class="li"><span class="pill w">On a cot</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
+  ${(S.events||[]).filter(e=>e.date>TODAY&&e.rosters.Memphis&&e.rosters.Memphis.status==='Draft').map(e=>`<div class="li"><span class="pill w">Event roster</span><span class="grow">${esc(e.name)} · ${fmt(e.date)} · ${e.rosters.Memphis.ids.length} of ${(e.needs.Memphis||[0,0]).reduce((x,y)=>x+y,0)} assigned</span><a href="#events" data-evl="${e.id}">Open</a></div>`).join('')}
+  ${(S.events||[]).filter(e=>e.date<=TODAY&&!e.hours&&e.rosters.Memphis&&e.rosters.Memphis.status==='Final').map(e=>`<div class="li"><span class="pill b">Event hours</span><span class="grow">${esc(e.name)} · ${fmt(e.date)} · hours and event CSA not recorded</span><a href="#events" data-evl="${e.id}">Open</a></div>`).join('')}
   ${a.filter(p=>p.pk&&pkCount(p)<PK.length).map(p=>`<div class="li"><span class="pill ${TODAY>addD(p.entry,1)?'b':'w'}">Intake packet ${pkCount(p)} of ${PK.length}</span><span class="grow">${esc(fullName(p))}</span><a href="#packet" data-pkl="${p.id}">Open</a></div>`).join('')}
   ${a.filter(p=>p.ident==='Provisional').map(p=>`<div class="li"><span class="pill g">Provisional WCID</span><span class="grow">${esc(fullName(p))} · ${p.dupOf?'possible duplicate of '+p.dupOf+', waiting for USA merge review':'confirm with SSN at the SNAP application'}</span></div>`).join('')}
   </div></div>`;
   V().querySelectorAll('[data-sug]').forEach(b=>b.onclick=()=>{const s=sug[+b.dataset.sug];const from=s.p.rank;s.p.rank=s.to;addHist(s.p.id,`Rank ${from} → ${s.to} · up (routine, confirmed)`);if(s.to==='Bootcamp'){}save();today()});
   V().querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ui.prof=b.dataset.open;location.hash='#residents'});
+  V().querySelectorAll('[data-evl]').forEach(b=>b.onclick=()=>{ui.evId=b.dataset.evl;ui.evMode=null});
   V().querySelectorAll('[data-pkl]').forEach(b=>b.onclick=()=>{ui.pkP=b.dataset.pkl;ui.pkMode='check'});
 }
 
