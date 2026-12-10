@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Warriors Center registry demo</title>
-<meta name="claude:search" content="An interactive demo of a residential program registry for one center. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, and check residents into classes by scanning badge QR codes. It looks like a working staff app with made-up residents.">
+<meta name="claude:search" content="An interactive demo of a residential program registry, with an executive view across five centers and sample reports. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, and check residents into classes by scanning badge QR codes. It looks like a working staff app with made-up residents.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, capable staff tool; IDEA: the nightly bed census sheet made live;
@@ -45,11 +45,12 @@ main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 </style>
 <div class="top">
   <span class="logo"><img id="logo" alt="Warriors Center Memphis logo"></span>
-  <div class="grow"><h1>Resident registry</h1><div class="sub">Warriors Center Memphis · Bootcamp Director view</div></div>
+  <div class="grow"><h1>Resident registry</h1><div class="sub" id="who">Warriors Center Memphis · Bootcamp Director view</div></div>
+  <label style="color:#fff;margin:0;font-size:13px;display:flex;align-items:center;gap:6px">Viewing as<select id="role" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;background:transparent;color:#fff;border-color:rgba(255,255,255,.4)"><option value="dir" style="color:#1b2620">Bootcamp Director</option><option value="exec" style="color:#1b2620">Executive</option></select></label>
   <button id="reset" title="Restore the starting demo data">Reset demo</button>
 </div>
 <nav class="tabs" id="tabs">
-  <a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#scan">Class scan</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
+  <a href="#exec">Executive</a><a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#scan">Class scan</a><a href="#reports">Reports</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
 </nav>
 <main>
 <p class="note">Demo with made-up residents. Room layout follows the Memphis bed census; bunk positions are examples.</p>
@@ -324,7 +325,8 @@ function packet(){
       <p class="sm mut">Demo only, use made-up numbers. To see a duplicate record caught, try 900-55-1234.</p><div id="sm"></div>
       <div class="row" style="margin-top:10px"><button class="pri" id="sok">Check and continue</button><button id="sx">Cancel</button></div></div>`;
       $('#sx').onclick=()=>{ui.pkMode='check';packet()};
-      $('#sok').onclick=()=>{const v=$('#ssn').value.replace(/\D/g,'');if(v.length!==9){$('#sm').innerHTML='<div class="msg b">Enter all nine digits.</div>';return}
+      $('#ssn').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,9);e.target.value=d.length>5?d.slice(0,3)+'-'+d.slice(3,5)+'-'+d.slice(5):d.length>3?d.slice(0,3)+'-'+d.slice(3):d;$('#sm').innerHTML=''};
+      $('#sok').onclick=()=>{const v=$('#ssn').value.replace(/\D/g,'');if(v.length!==9){$('#sm').innerHTML=`<div class="msg b">An SSN has nine digits. You entered ${v.length}.</div>`;return}
         const ssn=v.slice(0,3)+'-'+v.slice(3,5)+'-'+v.slice(5);const dup=Object.values(S.persons).find(o=>o.ssn===ssn&&o.id!==p.id);
         if(dup&&!Sn.ack){Sn.ssn=ssn;$('#sm').innerHTML=`<div class="msg w"><b>Possible duplicate record.</b> This SSN already belongs to ${esc(fullName(dup))} (${dup.id}), last at Memphis. The record goes on the USA merge list for review; directors never merge records themselves. ${esc(p.first)} keeps a provisional WCID until then.</div><button id="sgo">Continue with the application</button>`;$('#sgo').onclick=()=>{Sn.ack=1;p.ssn=ssn;p.dupOf=dup.id;addHist(p.id,`SSN entered · possible duplicate of ${dup.id} sent to USA merge review`);save();Sn.step=2;packet()};return}
         p.ssn=ssn;if(!dup){p.ident='Confirmed';addHist(p.id,'SSN entered at SNAP application · WCID confirmed')}save();Sn.step=2;packet()};return}
@@ -418,6 +420,79 @@ function packet(){
   if($('#pkb'))$('#pkb').onclick=()=>{ui.pkP=null;packet()};
 }
 
+/* ---------- NETWORK, EXECUTIVE VIEW, REPORTS (made-up data) ---------- */
+const CENTERS=[{n:'Memphis',cap:70,w:0},{n:'Bolivar',cap:68,w:0},{n:'Olive Branch',cap:26,w:1},{n:'Hardeman County',cap:17,w:1},{n:'New Albany',cap:37,w:1}];
+const WF=['Ashley','Brittany','Crystal','Danielle','Erica','Felicia','Gina','Heather','Imani','Jasmine','Kayla','Latoya','Monique','Nicole','Paige','Rachel','Shanice','Tiffany','Vanessa','Whitney','Amber','Brandi','Courtney','Destiny','Ebony','Faith','Hope','Jada','Keisha','Lindsey','Megan','Natalie','Olivia','Patrice','Renee','Sabrina','Tara','Valerie'];
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const NET=(()=>{const R=rng(2027),pick=a=>a[Math.floor(R()*a.length)],nm=w=>pick(w?WF:FIRST)+' '+pick(LAST);const out={},ev=[];
+  CENTERS.forEach((c,ci)=>{const occ=[0,54,24,14,22][ci];const people=[];
+    if(ci>0){let room=1,b=0;const size=c.w?2:4;for(let i=0;i<c.cap;i++){b++;if(b>size){room++;b=1}const filled=i<occ;const r=R();const rank=r<.15?'Bootcamp':r<.22?'Recharge':r<.3?'Help Staff':r<.35?'Graduate':RANKS[2+Math.floor(R()*10)];const sl=['Bootcamp','Recruit','E-1','E-2','E-3'].includes(rank)?0:['E-4','E-5'].includes(rank)?1:['E-6','E-7'].includes(rank)?2:['E-8','E-9'].includes(rank)?3:null;people.push(filled?{room,bed:b,name:nm(c.w),rank,sl}:{room,bed:b,name:null})}}
+    out[c.n]={people,occ};
+    const rate=c.cap/70;for(let d=0;d<120;d++){const day=addD(TODAY,-d);if(R()<.75*rate)ev.push({c:c.n,d:day,t:'arr',name:nm(c.w)});if(R()<.6*rate)ev.push({c:c.n,d:day,t:'dep',name:nm(c.w)});if(R()<.32*rate)ev.push({c:c.n,d:day,t:'bc',name:nm(c.w)});
+      const dt=new Date(day.slice(0,4),+day.slice(5,7)-1,+day.slice(8));if(dt.getDay()===1&&R()<.7*rate+.15)ev.push({c:c.n,d:day,t:'grad',name:nm(c.w)});if(R()<.05*rate)ev.push({c:c.n,d:day,t:'rech',name:nm(c.w)})}});
+  return {out,ev}})();
+const evAll=()=>{const live=S.hist.filter(h=>h.t.startsWith('Arrived')&&h.d===TODAY&&P(h.id)).map(h=>({c:'Memphis',d:h.d,t:'arr',name:fullName(P(h.id))}));
+  const bc=S.hist.filter(h=>h.d===TODAY&&/Bootcamp → Recruit/.test(h.t)&&P(h.id)).map(h=>({c:'Memphis',d:h.d,t:'bc',name:fullName(P(h.id))}));return NET.ev.concat(live,bc)};
+function centerRows(c){if(c==='Memphis'){const rows=[];S.rooms.filter(r=>r.loc==='Center'&&r.active).forEach(r=>S.beds.filter(b=>b.room===r.id&&b.active&&b.pos!=='Cot').forEach(b=>{const p=occ(b.id);rows.push({room:r.name.replace('Room ',''),bed:b.label,name:p?fullName(p):null,rank:p?(p.role==='Resident'?p.rank:p.role):'',sl:p&&p.role==='Resident'&&p.sl!=null?'SL'+p.sl:''})}));return rows}
+  return NET.out[c].people.map(x=>({room:x.room,bed:x.room+'-'+x.bed,name:x.name,rank:x.rank||'',sl:x.sl!=null&&x.name?'SL'+x.sl:''}))}
+const occCount=c=>c==='Memphis'?active().filter(p=>p.bed&&R(B(p.bed).room).loc==='Center'&&B(p.bed).pos!=='Cot').length:NET.out[c].occ;
+const capOf=c=>c==='Memphis'?capacity(S):CENTERS.find(x=>x.n===c).cap;
+const isExec=()=>S.role==='exec';
+const allowed=()=>isExec()?CENTERS.map(c=>c.n):['Memphis'];
+
+function exec(){
+  if(!isExec()){V().innerHTML=`<div class="card" style="max-width:620px"><h3>Executive view</h3><p>This view is for executive staff. A Bootcamp Director sees only Memphis.</p><p class="sm mut">Switch "Viewing as" at the top to Executive to see it.</p></div>`;return}
+  const c=ui.ec||'All',ev=evAll(),since=addD(TODAY,-6),wk=t=>x=>ev.filter(e=>e.t===t&&e.d>=since&&(x==='All'||e.c===x)).length;
+  const chips=`<div class="locs">${['All',...CENTERS.map(x=>x.n)].map(x=>`<button data-ec="${x}" class="${c===x?'on':''}">${x==='All'?'All centers':x}</button>`).join('')}</div>`;
+  const queue=[...active().filter(p=>p.dupOf).map(p=>`<div class="li"><span class="pill g">Merge review</span><span class="grow">${esc(fullName(p))} (${p.id}) may duplicate ${p.dupOf} · Memphis</span></div>`),
+    ...S.hist.filter(h=>/override|approved by/i.test(h.t)&&daysBetween(h.d,TODAY)<14).map(h=>`<div class="li"><span class="pill w">Review</span><span class="grow">${esc(P(h.id)?fullName(P(h.id)):h.id)} · ${esc(h.t)} · Memphis</span></div>`),
+    `<div class="li"><span class="pill w">Approve</span><span class="grow">Transfer following dismissal: ${esc(NET.ev.find(e=>e.c==='Bolivar').name)}, Bolivar to Memphis</span><button>Approve</button><button>Decline</button></div>`,
+    `<div class="li"><span class="pill w">Approve</span><span class="grow">Recharge admission: ${esc(NET.ev.find(e=>e.c==='Olive Branch').name)} · Olive Branch</span><button>Approve</button><button>Decline</button></div>`];
+  if(c==='All'){const tot=CENTERS.reduce((a,x)=>a+occCount(x.n),0),cap=CENTERS.reduce((a,x)=>a+capOf(x.n),0);
+    V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Executive view</h2><span class="sm mut">All five centers · ${fmt(TODAY)}</span></div>${chips}
+    <div class="tiles"><div class="tile"><b>${tot}</b>in center beds tonight</div><div class="tile"><b>${Math.round(tot/cap*100)}%</b>occupancy (${cap} beds)</div><div class="tile"><b>${wk('arr')('All')}</b>arrivals, last 7 days</div><div class="tile"><b>${wk('dep')('All')}</b>departures, last 7 days</div><div class="tile"><b>${wk('grad')('All')}</b>graduations, last 7 days</div></div>
+    <div class="two"><div class="card"><h3>By center</h3><p class="sm mut">Tap a center to open it.</p>${CENTERS.map(x=>{const o=occCount(x.n),cp=capOf(x.n);return `<div class="li" data-ec="${x.n}" style="cursor:pointer"><b style="width:130px">${x.n}</b><div class="grow"><div style="height:10px;background:var(--line);border-radius:5px"><div style="height:10px;border-radius:5px;background:var(--evf);width:${Math.min(100,Math.round(o/cp*100))}%"></div></div><div class="sm mut">${o} of ${cp} beds · ${wk('arr')(x.n)} in, ${wk('dep')(x.n)} out this week</div></div></div>`}).join('')}</div>
+    <div class="card"><h3>Waiting on you</h3><p class="sm mut">Decisions only executive staff make, gathered in one place.</p>${queue.join('')}</div></div>`}
+  else{const rows=centerRows(c),o=occCount(c),cp=capOf(c),rec=ev.filter(e=>e.c===c&&e.d>=since&&(e.t==='arr'||e.t==='dep')).sort((a,b)=>b.d.localeCompare(a.d));
+    V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">${c}</h2><span class="sm mut">${c==='Memphis'?'Live demo data':'Made-up sample data'}</span></div>${chips}
+    <div class="tiles"><div class="tile"><b>${o}</b>of ${cp} beds filled</div><div class="tile"><b>${cp-o}</b>open beds</div><div class="tile"><b>${wk('arr')(c)}</b>arrivals, 7 days</div><div class="tile"><b>${wk('dep')(c)}</b>departures, 7 days</div><div class="tile"><b>${wk('bc')(c)}</b>finished bootcamp, 7 days</div></div>
+    <div class="two"><div class="card"><h3>Bed Census</h3><div class="scroll" style="max-height:460px;overflow:auto"><table><thead><tr><th>Room</th><th>Bed</th><th>Name</th><th>Rank</th><th>SL</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.room)}</td><td>${esc(r.bed)}</td><td>${r.name?esc(r.name):'<span class="mut">Open</span>'}</td><td>${esc(r.rank)}</td><td>${esc(r.sl)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><h3>This week</h3>${rec.map(e=>`<div class="li"><span class="pill ${e.t==='arr'?'':'w'}">${e.t==='arr'?'Arrived':'Departed'}</span><span class="grow">${esc(e.name)}</span><span class="sm mut">${fmt(e.d)}</span></div>`).join('')||'<p class="mut">No movement this week.</p>'}
+    <p class="sm mut" style="margin-top:12px">${c==='Memphis'?'<a href="#today">Open Memphis screens</a>':'In the live system, executive staff can open any center’s full screens from here.'}</p></div></div>`}
+  V().querySelectorAll('[data-ec]').forEach(b=>b.onclick=()=>{ui.ec=b.dataset.ec;exec()});
+}
+
+function reports(){
+  const R0=ui.rp||'summary',cs=allowed();if(!ui.rc||!['All',...cs].includes(ui.rc))ui.rc=isExec()?'All':'Memphis';
+  const from=ui.rf||addD(TODAY,-27),to=ui.rt||TODAY,inC=c=>ui.rc==='All'?cs.includes(c):c===ui.rc;
+  const ev=evAll().filter(e=>e.d>=from&&e.d<=to&&inC(e.c));const showC=CENTERS.map(x=>x.n).filter(inC);
+  const pick=`<div class="row noprint" style="margin-bottom:12px;gap:8px">${[['summary','Center summary'],['census','Bed Census'],['ad','Arrivals and departures'],['grad','Graduations']].map(([k,l])=>`<button data-rp="${k}" class="${R0===k?'pri':''}">${l}</button>`).join('')}</div>
+  <div class="row noprint" style="margin-bottom:14px"><div><label for="rc">Center</label><select id="rc" style="min-width:180px">${(isExec()?['All',...cs]:cs).map(x=>`<option${x===ui.rc?' selected':''} value="${x}">${x==='All'?'All centers':x}</option>`).join('')}</select></div>
+  ${R0!=='census'?`<div><label for="rf">From</label><input type="date" id="rf" value="${from}"></div><div><label for="rt">To</label><input type="date" id="rt" value="${to}"></div>`:''}<span class="grow"></span><button id="rcp" style="align-self:flex-end">Copy for Excel</button></div>
+  ${isExec()?'':'<p class="sm mut">Signed in as the Memphis Bootcamp Director, so only Memphis is available. Executive staff can choose any center.</p>'}`;
+  let body='',flat=[];
+  const cnt=(c,t)=>ev.filter(e=>e.c===c&&e.t===t).length;
+  if(R0==='summary'){flat=[['Center','Occupied','Capacity','Occupancy','Arrivals','Departures','Net','Finished bootcamp','Graduations','Completed Recharge']];
+    showC.forEach(c=>{const o=occCount(c),cp=capOf(c);flat.push([c,o,cp,Math.round(o/cp*100)+'%',cnt(c,'arr'),cnt(c,'dep'),cnt(c,'arr')-cnt(c,'dep'),cnt(c,'bc'),cnt(c,'grad'),cnt(c,'rech')])});
+    if(showC.length>1){const s=i=>flat.slice(1).reduce((a,r)=>a+r[i],0);flat.push(['Total',s(1),s(2),Math.round(s(1)/s(2)*100)+'%',s(4),s(5),s(6),s(7),s(8),s(9)])}
+    body=`<div class="card"><h3>Center summary, ${fmt(from)} to ${fmt(to)}</h3><p class="sm mut">Occupancy is tonight; every other column covers the dates chosen.</p><div class="scroll"><table><thead><tr>${flat[0].map((h,i)=>`<th${i?' style="text-align:right"':''}>${h}</th>`).join('')}</tr></thead><tbody>${flat.slice(1).map(r=>`<tr${r[0]==='Total'?' style="font-weight:600"':''}>${r.map((v,i)=>`<td${i?' style="text-align:right"':''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+  if(R0==='census'){flat=[['Center','Room','Bed','Name','Rank','SL']];
+    body=showC.map(c=>{const rows=centerRows(c);rows.forEach(r=>flat.push([c,r.room,r.bed,r.name||'Open',r.rank,r.sl]));return `<div class="card" style="margin-bottom:12px"><h3>${c} <span class="sm mut">· ${occCount(c)} of ${capOf(c)} beds</span></h3><div class="scroll" style="max-height:420px;overflow:auto"><table><thead><tr><th>Room</th><th>Bed</th><th>Name</th><th>Rank</th><th>SL</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.room)}</td><td>${esc(r.bed)}</td><td>${r.name?esc(r.name):'<span class="mut">Open</span>'}</td><td>${esc(r.rank)}</td><td>${esc(r.sl)}</td></tr>`).join('')}</tbody></table></div></div>`}).join('')}
+  if(R0==='ad'||R0==='grad'){const types=R0==='ad'?[['arr','Arrivals'],['dep','Departures']]:[['bc','Bootcamp completions'],['grad','Program graduations'],['rech','Completed Recharge']];
+    flat=[['Period','Center','Type','Name','Date']];
+    const keyOf=d=>{if(R0==='grad')return d.slice(0,7);const [y,m,dd]=d.split('-').map(Number);const t=new Date(y,m-1,dd);t.setDate(t.getDate()-((t.getDay()+6)%7));return iso(t)};
+    const groups=[...new Set(ev.filter(e=>types.some(t=>t[0]===e.t)).map(e=>keyOf(e.d)))].sort().reverse();
+    body=groups.map(g=>{const lab=R0==='grad'?new Date(g+'-02').toLocaleString('en-US',{month:'long',year:'numeric'}):'Week of '+fmt(g);
+      return `<div class="card" style="margin-bottom:12px"><h3>${lab}</h3>${showC.map(c=>`<div style="margin-top:10px"><b>${c}</b><div class="two" style="margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${types.map(([t,l])=>{const L=ev.filter(e=>e.c===c&&e.t===t&&keyOf(e.d)===g).sort((a,b)=>a.d.localeCompare(b.d));L.forEach(e=>flat.push([lab,c,l,e.name,fmt(e.d)]));return `<div><div class="sm mut">${l} (${L.length})</div>${L.map(e=>`<div class="sm">${esc(e.name)} <span class="mut">· ${fmt(e.d)}</span></div>`).join('')||'<div class="sm mut">None</div>'}</div>`}).join('')}</div></div>`).join('')}</div>`}).join('')||'<p class="mut">Nothing in this date range.</p>'}
+  V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Reports</h2><span class="sm mut">Made-up sample data${isExec()?' for all five centers':''}</span></div>${pick}<div id="rbody">${body}</div><p class="sm mut" id="rcm"></p>
+  <p class="sm mut">In the live system each report also saves as a PDF or an Excel file, and the full library (ARP billing, intake status, court progress letters, and more) opens from this screen.</p>`;
+  V().querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{ui.rp=b.dataset.rp;reports()});
+  $('#rc').onchange=e=>{ui.rc=e.target.value;reports()};
+  if($('#rf')){$('#rf').onchange=e=>{ui.rf=e.target.value;reports()};$('#rt').onchange=e=>{ui.rt=e.target.value;reports()}}
+  $('#rcp').onclick=()=>{navigator.clipboard.writeText(flat.map(r=>r.join('\t')).join('\n')).then(()=>$('#rcm').textContent='Copied. Paste into Excel.',()=>$('#rcm').textContent='Copy was blocked here.')};
+}
+function applyRole(){const ex=isExec();$('#who').textContent=ex?'Warriors Center USA · Executive view, all centers':'Warriors Center Memphis · Bootcamp Director view';document.querySelectorAll('[href="#exec"]').forEach(a=>a.style.display=ex?'':'none');$('#role').value=ex?'exec':'dir'}
+
 /* ---------- state ---------- */
 const KEY='wc_registry_demo_v3';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
@@ -431,11 +506,12 @@ const addHist=(id,t,by)=>S.hist.push({d:TODAY,id,t,by:by||'Bootcamp director'});
 const active=()=>Object.values(S.persons).filter(p=>p.active);
 
 /* ---------- router ---------- */
-const views={today,arrival,packet,beds,residents,scan,badges,setup};
+const views={exec,today,arrival,packet,beds,residents,scan,reports,badges,setup};
 let ui={loc:'Center',sel:null,pend:[],warnReason:'',arr:{step:1},prof:null,q:'',session:null,last:null,setupLoc:'Center',census:false};
 function go(){if(document.body.classList.contains('locked')&&location.hash!=='#packet'){location.hash='#packet';return}const h=(location.hash||'#today').slice(1);const v=views[h]?h:'today';document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));views[v]();}
 window.addEventListener('hashchange',go);
-$('#reset').onclick=()=>{S=seed();save();ui.pend=[];ui.sel=null;ui.arr={step:1};ui.prof=null;go()};
+$('#role').onchange=e=>{S.role=e.target.value;ui.rc=null;ui.ec=null;save();applyRole();location.hash=S.role==='exec'?'#exec':'#today';go()};
+$('#reset').onclick=()=>{const rl=S.role;S=seed();S.role=rl;save();ui.pend=[];ui.sel=null;ui.arr={step:1};ui.prof=null;go()};
 
 /* ---------- TODAY ---------- */
 function suggestions(){
@@ -687,7 +763,7 @@ function setup(){
   $('#ar').onclick=()=>{S.rooms.push({id:'r'+Date.now(),loc:ui.setupLoc,name:'New room',type:ui.setupLoc==='Center'?'Standard':'Grad house',active:true});save();setup()};
 }
 
-go();
+applyRole();go();
 }
 </script>
 </body>
