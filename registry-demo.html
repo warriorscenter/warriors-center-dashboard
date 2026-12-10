@@ -172,9 +172,11 @@ function seed(){
   S.hist.push({d:addD(TODAY,-17),id:e3.id,t:'Spiritual evaluation for SL1: not yet',by:'Executive staff consensus'});
   /* former residents for the identity check */
   const f1=mk('Resident','E-2',0,0,{first:'Darnell',last:'Price',dob:'1988-04-12',active:false,bed:null,exit:{date:addD(TODAY,-75),type:'Asked to leave',sub:'Failure to engage',wait:'30 days',scope:'This center',eligible:addD(TODAY,-45)},entry:addD(TODAY,-190)});
+  Object.values(S.persons).forEach((p,i)=>{if(!p.ident||p.ident==='Confirmed')p.ssn='9'+String(10+i%89).padStart(2,'0')+'-'+pad(10+i%80)+'-'+String(1000+i*37).slice(-4)});
   const f2=mk('Resident','E-1',0,0,{first:'Travis',last:'Boone',dob:'1992-09-03',active:false,bed:null,exit:{date:addD(TODAY,-20),type:'Asked to leave',sub:'Substance use',wait:'90 days',scope:'All centers',eligible:addD(TODAY,70)},entry:addD(TODAY,-140)});
   const f3=mk('Graduate','Graduate',null,0,{first:'Calvin',last:'Reed',dob:'1985-02-27',active:false,bed:null,exit:{date:addD(TODAY,-300),type:'Graduated',eligible:null},entry:addD(TODAY,-760)});
   const pre=people.filter(p=>p.rank==='PRE');seedPacket(pre[0],'full');seedPacket(pre[1],'some');
+  const f1p=Object.values(S.persons).find(p=>p.first==='Darnell');if(f1p)f1p.ssn='900-55-1234';
   S.cap0=capacity(S);
   return S;
 }
@@ -280,8 +282,9 @@ function packet(){
     ${secs.map(s=>`<div class="card" style="margin-bottom:10px"><h3 style="margin-bottom:4px">${s==='Health (restricted)'?'🔒 ':''}${s}</h3>${s==='Health (restricted)'?'<p class="sm mut">Held in a separately restricted area. Only authorized staff open these forms.</p>':s==='State forms'?'<p class="sm mut">In the live system, Power Automate fills the state PDFs from the profile and saves them to the center folder.</p>':''}
     ${PK.filter(i=>i.s===s).map(it=>{const r=p.pk[it.k],d=pkDone(p,it),needSig=it.t==='form'&&r&&r.data&&it.sign&&!r.sig;
       return `<div class="li"><span style="width:22px;color:var(--ev);font-weight:700">${d?'✓':''}</span><div class="grow">${esc(it.n)}<div class="sm mut">${d?`${fmt(r.at)} · ${esc(r.by)}${r.how==='resident'&&it.t==='form'?(r.rev?' · reviewed by '+esc(r.rev):' · awaiting staff review'):''}${r.help?' · with staff help':''}`:needSig?'Filled in · needs signature':lab[it.t]}</div></div>
-      ${it.t==='form'?`<button data-f="${it.k}">${r&&r.data?'Edit':'Fill in'}</button>`:it.t==='restricted'||it.t==='state'?(d?'':`<button data-m="${it.k}">${it.t==='restricted'?'Mark complete (authorized)':'Mark submitted'}</button>`):it.t==='auto'?'':''}</div>`}).join('')}</div>`).join('')}`;
+      ${it.t==='form'?`<button data-f="${it.k}">${r&&r.data?'Edit':'Fill in'}</button>`:it.k==='snap'?(d?`<button data-snapv>View</button>`:`<button class="pri" data-snap>Fill SNAP application</button>`):it.t==='restricted'||it.t==='state'?(d?'':`<button data-m="${it.k}">${it.t==='restricted'?'Mark complete (authorized)':'Mark submitted'}</button>`):it.t==='auto'?'':''}</div>`}).join('')}</div>`).join('')}`;
     V().querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ui.pkMode='form:'+b.dataset.f;packet()});
+    V().querySelectorAll('[data-snap],[data-snapv]').forEach(b=>b.onclick=()=>{ui.snap={step:b.hasAttribute('data-snapv')?3:(p.ssn?2:1)};ui.pkMode='snap';packet()});
     V().querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{p.pk[b.dataset.m]={at:TODAY,by:'Bootcamp director'};save();packet()});
     $('#pks').onclick=()=>{ui.pkMode='sign';ui.pkQ=null;packet()};$('#pkk').onclick=()=>{ui.kq=null;ui.pkMode='kiosk';packet()};if($('#pkr'))$('#pkr').onclick=()=>{ui.pkMode='review';packet()};$('#pkv').onclick=()=>{ui.pkMode='view';packet()};
   }
@@ -313,6 +316,48 @@ function packet(){
     if(st.f){$('#kf').onsubmit=e=>{e.preventDefault();const r=p.pk[st.f]||{};p.pk[st.f]=Object.assign({},r,{data:readForm(st.f),at:TODAY,by:'Resident (self-completed)',how:'resident',rev:null});save();Q.i++;packet()};return}
     const pd=sigPad($('#pad'));$('#pc').onclick=pd.clear;
     $('#ks').onclick=()=>{if(!pd.ink())return kerr('Please sign in the box to continue.');Q.sigs=Q.sigs||{};Q.sigs[st.s]=pd.url();Q.i++;packet()};
+  }
+  if(mode==='snap'){const Sn=ui.snap||(ui.snap={step:p.ssn?2:1});const app=(p.pk.app&&p.pk.app.data)||{},inc=(p.pk.income&&p.pk.income.data)||{};
+    const fname=`${p.last}.${p.first}_${TODAY.replace(/-/g,'.')}.pdf`;
+    if(Sn.step===1){V().innerHTML=head+`<div class="card" style="max-width:620px"><h3>SNAP application: Social Security number</h3><p class="sm mut">The one new fact the application needs. Entering it also confirms ${esc(p.first)}'s WCID, the second step of the identity check.</p>
+      <label for="ssn">Social Security number</label><input id="ssn" inputmode="numeric" placeholder="###-##-####" style="max-width:220px" value="${esc(Sn.ssn||'')}">
+      <p class="sm mut">Demo only, use made-up numbers. To see a duplicate record caught, try 900-55-1234.</p><div id="sm"></div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="sok">Check and continue</button><button id="sx">Cancel</button></div></div>`;
+      $('#sx').onclick=()=>{ui.pkMode='check';packet()};
+      $('#sok').onclick=()=>{const v=$('#ssn').value.replace(/\D/g,'');if(v.length!==9){$('#sm').innerHTML='<div class="msg b">Enter all nine digits.</div>';return}
+        const ssn=v.slice(0,3)+'-'+v.slice(3,5)+'-'+v.slice(5);const dup=Object.values(S.persons).find(o=>o.ssn===ssn&&o.id!==p.id);
+        if(dup&&!Sn.ack){Sn.ssn=ssn;$('#sm').innerHTML=`<div class="msg w"><b>Possible duplicate record.</b> This SSN already belongs to ${esc(fullName(dup))} (${dup.id}), last at Memphis. The record goes on the USA merge list for review; directors never merge records themselves. ${esc(p.first)} keeps a provisional WCID until then.</div><button id="sgo">Continue with the application</button>`;$('#sgo').onclick=()=>{Sn.ack=1;p.ssn=ssn;p.dupOf=dup.id;addHist(p.id,`SSN entered · possible duplicate of ${dup.id} sent to USA merge review`);save();Sn.step=2;packet()};return}
+        p.ssn=ssn;if(!dup){p.ident='Confirmed';addHist(p.id,'SSN entered at SNAP application · WCID confirmed')}save();Sn.step=2;packet()};return}
+    if(Sn.step===2){const box=(l,v,w)=>`<div style="flex:${w||1};min-width:120px;border:1px solid #9a9a9a;padding:4px 6px"><div style="font-size:10px;color:#555">${l}</div><div style="min-height:18px;font-size:14px;${v?'':'background:#fbefd6'}">${esc(v||'')}</div></div>`;
+      const missing=[!app.phone&&'Phone',!inc.inc&&inc.inc!=='0'&&'Income'].filter(Boolean);
+      V().innerHTML=head+`<div class="row noprint" style="margin-bottom:10px"><span class="pill ${p.ident==='Confirmed'?'':'g'}">WCID ${p.ident.toLowerCase()}</span><span class="sm mut grow">Filled from the profile and intake forms. Yellow boxes are missing; staff can complete them before the resident signs.</span></div>
+      <div style="background:#fff;color:#1b1b1b;border:1px solid #bbb;border-radius:4px;padding:18px 20px;max-width:860px;font-family:Arial,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1b1b1b;padding-bottom:6px;margin-bottom:8px"><div><div style="font-size:12px">Tennessee Department of Human Services</div><div style="font-size:20px;font-weight:700">Family Assistance Application</div></div><div style="font-size:11px;color:#a3302a;border:1px solid #a3302a;padding:3px 6px">DEMO RENDERING, NOT THE OFFICIAL FORM</div></div>
+      <div style="display:flex;flex-wrap:wrap">${box('Social Security number',p.ssn,1)}${box('I am applying for','SNAP',1)}</div>
+      <div style="display:flex;flex-wrap:wrap">${box('First name',p.first)}${box('MI','',.3)}${box('Last name',p.last)}${box('Date of birth',fmt(p.dob),.7)}</div>
+      <div style="display:flex;flex-wrap:wrap">${box('Home address','642 Semmes Street',2)}${box('City','Memphis')}${box('State','TN',.4)}${box('Zip','38111',.6)}</div>
+      <div style="display:flex;flex-wrap:wrap">${box('Mailing address (if different)','Same',2)}${box('Email address','',1.4)}${box('Cell or home phone',app.phone||'')}</div>
+      <div style="font-size:12px;font-weight:700;margin:10px 0 4px">List everyone in household</div>
+      <table style="font-size:12px;border-collapse:collapse;width:100%"><thead><tr>${['Name','Applying','SSN','Date of birth','Relation','Has income','Income per month','Source'].map(x=>`<th style="border:1px solid #9a9a9a;color:#555;font-weight:400;padding:3px">${x}</th>`).join('')}</tr></thead><tbody><tr>${[fullName(p),'Yes',p.ssn,fmt(p.dob),'Self',inc.inc&&inc.inc!=='0'?'Yes':'No',inc.inc?'$'+inc.inc:'$0','None'].map(x=>`<td style="border:1px solid #9a9a9a;padding:4px">${esc(x)}</td>`).join('')}</tr></tbody></table>
+      <p style="font-size:11px;color:#444;margin:10px 0 6px">I certify under penalty of perjury that the statements on this application are true and complete to the best of my knowledge. (Sample wording.)</p>
+      <div style="font-size:11px;color:#555">Applicant signature</div><canvas id="pad" width="600" height="160" style="width:100%;max-width:480px;height:110px;border:1px dashed #888;background:#fff;touch-action:none;display:block"></canvas>
+      <div style="font-size:11px;color:#555;margin-top:4px">Date ${fmt(TODAY)}</div></div>
+      ${missing.length?`<div class="msg w" style="max-width:860px">Missing: ${missing.join(', ')}. The application can still go in; the caseworker usually asks at the interview.</div>`:''}
+      <div class="msg" id="serr" style="display:none;max-width:860px"></div>
+      <div class="row" style="margin-top:10px"><button id="pc">Clear signature</button><button class="pri" id="ssv">Save and prepare email</button><button id="sx">Cancel</button></div>`;
+      const pd=sigPad($('#pad'));$('#pc').onclick=pd.clear;$('#sx').onclick=()=>{ui.pkMode='check';packet()};
+      $('#ssv').onclick=()=>{if(!pd.ink()){const e=$('#serr');e.className='msg b';e.textContent='The resident needs to sign the application first.';e.style.display='block';return}
+        p.pk.snap={at:TODAY,by:'Bootcamp director',sig:pd.url(),file:fname};addHist(p.id,`SNAP application completed and saved as ${fname}`);save();Sn.step=3;packet()};return}
+    const r=p.pk.snap||{};
+    V().innerHTML=head+`<div class="card" style="max-width:760px"><div class="msg ok"><b>Saved.</b> Memphis\\Food Stamps\\Submitted Applications\\${esc(r.file||fname)}</div>
+      <h3 style="margin-top:12px">Email draft, ready for the director to review and send</h3>
+      <div style="border:1px solid var(--line);border-radius:10px;margin-top:8px;font-size:14px">
+      <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">To:</span> Shelby County DHS office (address on file)</div>
+      <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">Subject:</span> SNAP application: ${esc(fullName(p))}</div>
+      <div style="padding:12px">Good afternoon,<br><br>Attached is a SNAP application for ${esc(fullName(p))}, a resident of Warriors Center Memphis, 642 Semmes Street, Memphis, TN 38111. Please contact me with any questions or to schedule the interview.<br><br>Thank you,<br>Bootcamp Director, Warriors Center Memphis<div style="margin-top:10px"><span class="pill">PDF  ${esc(r.file||fname)}</span></div></div></div>
+      <p class="sm mut" style="margin-top:10px">In the live system Power Automate writes the PDF to the center's folder and opens this draft in Outlook. Nothing is sent until the director presses Send. The demo shows what would happen; it does not save files or send email.</p>
+      <button class="pri" id="sdn" style="margin-top:6px">Back to checklist</button></div>`;
+    $('#sdn').onclick=()=>{ui.pkMode='check';ui.snap=null;packet()};
   }
   if(mode==='review'){
     const forms=Object.keys(FORMS).filter(k=>p.pk[k]&&p.pk[k].how==='resident'&&!p.pk[k].rev);const sigs=PK.filter(it=>p.pk[it.k]&&p.pk[it.k].sig&&!p.pk[it.k].wit);
@@ -374,7 +419,7 @@ function packet(){
 }
 
 /* ---------- state ---------- */
-const KEY='wc_registry_demo_v2';
+const KEY='wc_registry_demo_v3';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.persons)S=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -422,7 +467,7 @@ function today(){
   ${a.filter(p=>!p.bed).map(p=>`<div class="li"><span class="pill w">No bed</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
   ${a.filter(p=>p.bed&&B(p.bed).pos==='Cot').map(p=>`<div class="li"><span class="pill w">On a cot</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
   ${a.filter(p=>p.pk&&pkCount(p)<PK.length).map(p=>`<div class="li"><span class="pill ${TODAY>addD(p.entry,1)?'b':'w'}">Intake packet ${pkCount(p)} of ${PK.length}</span><span class="grow">${esc(fullName(p))}</span><a href="#packet" data-pkl="${p.id}">Open</a></div>`).join('')}
-  ${a.filter(p=>p.ident==='Provisional').map(p=>`<div class="li"><span class="pill g">Provisional WCID</span><span class="grow">${esc(fullName(p))} · confirm with SSN at the SNAP application</span></div>`).join('')}
+  ${a.filter(p=>p.ident==='Provisional').map(p=>`<div class="li"><span class="pill g">Provisional WCID</span><span class="grow">${esc(fullName(p))} · ${p.dupOf?'possible duplicate of '+p.dupOf+', waiting for USA merge review':'confirm with SSN at the SNAP application'}</span></div>`).join('')}
   </div></div>`;
   V().querySelectorAll('[data-sug]').forEach(b=>b.onclick=()=>{const s=sug[+b.dataset.sug];const from=s.p.rank;s.p.rank=s.to;addHist(s.p.id,`Rank ${from} → ${s.to} · up (routine, confirmed)`);if(s.to==='Bootcamp'){}save();today()});
   V().querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ui.prof=b.dataset.open;location.hash='#residents'});
