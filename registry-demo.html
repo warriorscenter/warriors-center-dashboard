@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Warriors Center registry demo</title>
+<meta name="claude:search" content="An interactive demo of a residential program registry for one center. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, and check residents into classes by scanning badge QR codes. It looks like a working staff app with made-up residents.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, capable staff tool; IDEA: the nightly bed census sheet made live;
+   PICTURE: the bed board itself; COLOUR: evergreen + gold + cream from the website;
+   TYPE: Inter Tight headings, Inter body; LAYOUT: top bar, tab row, one working screen */
+:root{color-scheme:light dark;--bg:light-dark(#f8f4e8,#101713);--card:light-dark(#fffdf6,#18221c);--ink:light-dark(#1b2620,#e9efe9);--mut:light-dark(#5f6b63,#9fb0a5);--line:light-dark(#e2dccb,#2b3a31);--ev:light-dark(#1f4d3a,#7fc3a2);--evf:#1f4d3a;--gold:light-dark(#a8841a,#e0c25a);--goldbg:light-dark(#f6edc9,#3a3418);--warn:light-dark(#8a5a00,#f0c070);--warnbg:light-dark(#fbefd6,#3b2e14);--bad:light-dark(#a3302a,#f08a84);--badbg:light-dark(#f9e1df,#3d1e1c);--okbg:light-dark(#e2f1e8,#183226);--sel:light-dark(#2f7d5b,#8fe0b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.15}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px}
+button.pri{background:var(--evf);color:#fff;border-color:var(--evf)}button.gold{background:var(--goldbg);border-color:var(--gold)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+label{font-size:13px;color:var(--mut);display:block;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.mut{color:var(--mut)}.sm{font-size:13px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--okbg);color:var(--ev);white-space:nowrap}
+.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--badbg);color:var(--bad)}.pill.g{background:var(--goldbg);color:var(--gold)}
+.msg{border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px}.msg.ok{background:var(--okbg)}.msg.w{background:var(--warnbg);color:var(--warn)}.msg.b{background:var(--badbg);color:var(--bad)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--goldbg);color:var(--gold);display:inline-flex;align-items:center;justify-content:center;font-weight:600;flex:none;overflow:hidden;font-size:14px}.av img{width:100%;height:100%;object-fit:cover}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--evf);color:#fff;padding:10px max(3vw,14px);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top .logo{background:#fff;border-radius:8px;padding:4px;display:flex}.top .logo img{height:42px;display:block}
+.top h1{font-size:20px}.top .sub{font-size:13px;opacity:.85}
+.top button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);min-height:36px;padding:6px 12px;font-size:14px}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:8px max(3vw,14px) 0;border-bottom:1px solid var(--line);background:var(--card)}
+.tabs a{flex:none;padding:10px 14px;text-decoration:none;color:var(--mut);border-bottom:3px solid transparent;font-weight:500;white-space:nowrap}
+.tabs a.on{color:var(--ev);border-color:var(--gold)}
+main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 60px}
+.note{font-size:12px;color:var(--mut);margin:0 0 12px}
+</style>
+<div class="top">
+  <span class="logo"><img id="logo" alt="Warriors Center Memphis logo"></span>
+  <div class="grow"><h1>Resident registry</h1><div class="sub">Warriors Center Memphis · Bootcamp Director view</div></div>
+  <button id="reset" title="Restore the starting demo data">Reset demo</button>
+</div>
+<nav class="tabs" id="tabs">
+  <a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#scan">Class scan</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
+</nav>
+<main>
+<p class="note">Demo with made-up residents. Room layout follows the Memphis bed census; bunk positions are examples.</p>
+<div id="view"></div>
+</main>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.tile b{display:block;font:700 28px/1.1 "Inter Tight",sans-serif;color:var(--ev)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:820px){.two{grid-template-columns:1fr}}
+.li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.li:last-child{border-bottom:0}
+.phone{max-width:440px;margin:0 auto}
+.steps{display:flex;gap:6px;margin-bottom:12px}.steps span{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps span.on{background:var(--gold)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bedpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.bedpick button{font-size:13px;padding:6px;text-align:left;min-height:48px}.bedpick button.on{border:2px solid var(--sel)}
+/* board */
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.room{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.room.held{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}.rh b{font-family:"Inter Tight";font-size:16px}
+.rh button{min-height:30px;padding:2px 9px;font-size:12px}
+.frame{border:1px dashed var(--line);border-radius:8px;padding:3px;display:grid;gap:3px;margin-bottom:5px}
+.bed{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px;cursor:pointer;background:var(--card);min-height:44px;display:block;width:100%;text-align:left}
+.bed .l{font-size:11px;color:var(--mut)}.bed.open{color:var(--mut);background:transparent}
+.bed.sel{outline:3px solid var(--sel);outline-offset:-1px}.bed.pend{background:var(--okbg)}.bed.hold{background:var(--goldbg)}.bed.cot{border-style:dashed}
+.tray{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px;border:1px dashed var(--gold);border-radius:10px;margin-bottom:10px;background:var(--card)}
+.tray button{font-size:13px;min-height:36px}.tray button.sel{outline:3px solid var(--sel)}
+.bar{position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.locs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.locs button.on{background:var(--evf);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}th{font-size:12px;color:var(--mut);font-weight:500}
+.hist{font-size:14px}.hist div{padding:6px 0;border-bottom:1px solid var(--line)}
+.scanhit{display:flex;gap:16px;align-items:center;padding:16px;border-radius:12px;background:var(--okbg)}.scanhit .av{width:84px;height:84px;font-size:28px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.badge{background:#fff;color:#1b2620;border:1px solid #d8d2c0;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;break-inside:avoid}
+.badge .qr{width:96px;height:96px;flex:none}.badge .qr svg,.badge .qr img{width:96px;height:96px}
+.badge .bh{background:#1f4d3a;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px;display:inline-block;margin-bottom:4px}
+body.locked .tabs,body.locked .top button,body.locked .note{display:none!important}.kiosk{font-size:18px}.kiosk input,.kiosk select,.kiosk textarea{font-size:18px!important;min-height:48px}
+@media print{.top,.tabs,.note,.noprint{display:none!important}main{padding:0}.badge{border:1px solid #999}}
+</style>
+<div id="dlg" style="display:none"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+{
+const LOGO="data:image/png;base64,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";
+document.getElementById('logo').src=LOGO;
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s), V=()=>document.getElementById('view');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const TODAY=iso(new Date());
+const addD=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const t=new Date(y,m-1,d+n);return iso(t)};
+const daysBetween=(a,b)=>{const p=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};
+const fmt=s=>{if(!s)return'';const [y,m,d]=s.split('-');return `${+m}/${+d}/${y}`};
+const nowT=()=>{const d=new Date();return (d.getHours()%12||12)+':'+pad(d.getMinutes())+(d.getHours()<12?' am':' pm')};
+const luhn=n=>{let s=0,alt=true;const d=String(n).split('').reverse();for(const c of d){let x=+c;if(alt){x*=2;if(x>9)x-=9}s+=x;alt=!alt}return (10-s%10)%10};
+const RANKS=['PRE','Bootcamp','Recruit','E-1','E-2','E-3','E-4','E-5','E-6','E-7','E-8','E-9','Graduate'];
+const ROLES=['Resident','Recharge','Help Staff','Graduate'];
+const GATE={'E-4':1,'E-6':2,'E-8':3};
+const rIdx=r=>RANKS.indexOf(r);
+const initials=p=>(p.first[0]||'')+(p.last[0]||'');
+const av=(p,big)=>`<span class="av"${big?' style="width:84px;height:84px;font-size:28px"':''}>${p.photo?`<img alt="" src="${p.photo}">`:esc(initials(p))}</span>`;
+const fullName=p=>p.first+' '+p.last;
+
+/* ---------- seed data (made up) ---------- */
+const FIRST=['Marcus','Devon','Jalen','Corey','Travis','Andre','Kyle','Brandon','Derrick','Shawn','Tyler','Cedric','Lamar','Dustin','Reggie','Malik','Trent','Jerome','Wesley','Caleb','Rodney','Nathan','Terrance','Isaiah','Garrett','Darius','Colby','Victor','Lance','Quentin','Bobby','Ernest','Felix','Hector','Ian','Jordan','Keith','Leon','Mason','Neil','Omar','Preston','Randall','Seth','Tobias','Ulysses','Vernon','Wade','Xavier','Zane','Alvin','Blake','Clint','Dale','Elijah','Floyd','Glen','Harold','Ivan','Jasper','Kurt','Lyle','Miles','Nolan','Oscar','Perry','Russell','Sterling','Theo','Wendell','Abe','Byron','Carl','Dwayne','Emmett','Frank','Gordon','Hank','Irwin'];
+const LAST=['Avery','Barnes','Calloway','Dunn','Ellison','Fowler','Gaines','Harmon','Ingram','Jeffries','Kendrick','Lawson','Merritt','Nash','Owens','Pruitt','Quarles','Rhodes','Sutton','Tatum','Upton','Vance','Whitfield','Yates','Abbott','Benson','Crowder','Dillard','Easley','Fitch','Garner','Holloway','Irby','Jessup','Kirby','Lusk','McCrary','Norris','Oakley','Peyton','Raines','Shelby','Tolbert','Underwood','Varner','Walden','Boone','Carver','Dorsey','Embry','Foust','Gentry','Hale','Jarrett','Kimbrough','Lockett','Massey','Neely','Ogden','Poole','Redd','Sowell','Talley','Usher','Vick','Weathers','Agnew','Bratton','Cagle','Darby','Eads','Fryer','Goss','Hitt','Isom','Jolley','Kemp','Luttrell','Mabry'];
+function seed(){
+  const S={seq:100200,persons:{},rooms:[],beds:[],holds:[],hist:[],att:[],cap0:0};
+  const newId=()=>{S.seq++;return 'WC'+S.seq+'-'+luhn(S.seq)};
+  const addRoom=(loc,name,type,layout)=>{const r={id:'r'+S.rooms.length,loc,name,type,active:true};S.rooms.push(r);
+    let n=0,f=0;layout.forEach(k=>{f++;if(k==='B'){S.beds.push({id:r.id+'b'+(++n),room:r.id,label:name.replace(/^Room /,'')+'-'+n,pos:'Upper',frame:r.id+'f'+f,active:true});S.beds.push({id:r.id+'b'+(++n),room:r.id,label:name.replace(/^Room /,'')+'-'+n,pos:'Lower',frame:r.id+'f'+f,active:true})}else{S.beds.push({id:r.id+'b'+(++n),room:r.id,label:(name.startsWith('Room ')?name.slice(5):name.startsWith('IOP')?'IOP':name.replace(' house ','H').replace('Grad','G'))+'-'+n,pos:k==='C'?'Cot':'Single',frame:r.id+'f'+f,active:true})}});return r};
+  const C=[['1','S'],['2','BS'],['3','BS'],['4','BS'],['5','BS'],['6','S'],['9','BS'],['10','BS'],['11','BS'],['13','BBB'],['14','SSSS'],['15','BB'],['16','BB'],['17','BB'],['18','BB'],['19','BB'],['20','BB'],['21','BB'],['22','SSSS'],['23','BB'],['28','S']];
+  C.forEach(([n,l])=>addRoom('Center','Room '+n,n==='13'?'Bootcamp':'Standard',l.split('')));
+  addRoom('Center','IOP room','Overflow',['C','C','C']);
+  addRoom('Grad 1','Grad house 1','Grad house','SSSSSSS'.split(''));
+  addRoom('Grad 2','Grad house 2','Grad house','SSSSSSS'.split(''));
+  addRoom('Grad 3','Grad house 3','Grad house','SSSSS'.split(''));
+  let fi=0;
+  const mk=(role,rank,sl,days,extra)=>{const id=newId();const p=Object.assign({id,first:FIRST[fi%FIRST.length],last:LAST[(fi*7)%LAST.length],dob:addD('1970-01-01',(fi*1373)%11000+3650),entry:addD(TODAY,-days),role,rank,sl,bed:null,low:false,codeRed:false,classDays:0,photo:null,active:true,ident:'Confirmed',ready:false},extra||{});fi++;S.persons[id]=p;S.hist.push({d:p.entry,id,t:`Arrived · ${p.role==='Recharge'?'Recharge':'New'} entry`,by:'Bootcamp director'});return p};
+  const people=[];
+  people.push(mk('Resident','PRE',0,3,{ident:'Provisional'}),mk('Resident','PRE',0,1,{ident:'Provisional'}));
+  [20,17,14,12,9,8,6,4,3,2,1].forEach((cd,i)=>people.push(mk('Resident','Bootcamp',0,cd+12,{classDays:cd,codeRed:i===3})));
+  for(let i=0;i<6;i++)people.push(mk('Recharge','Bootcamp',null,20+i*9,{classDays:10,rank:'Recharge'}));
+  const prog=[['Recruit',0,4],['E-1',0,5],['E-2',0,4],['E-3',0,4],['E-4',1,2],['E-5',1,3],['E-6',2,4],['E-7',2,4],['E-8',3,2],['E-9',3,2]];
+  prog.forEach(([r,sl,n],k)=>{for(let i=0;i<n;i++)people.push(mk('Resident',r,sl,60+k*35+i*6))});
+  for(let i=0;i<6;i++)people.push(mk('Help Staff','Graduate',null,420+i*40,{rank:'Graduate'}));
+  for(let i=0;i<2;i++)people.push(mk('Graduate','Graduate',null,400+i*30,{rank:'Graduate'}));
+  const grads=[];for(let i=0;i<17;i++)grads.push(mk(i<10?'Graduate':'Help Staff','Graduate',null,450+i*20));
+  /* special demo cases */
+  const e3=people.find(p=>p.rank==='E-3');e3.sl=0;e3.approved='E-4';
+  const e5=people.find(p=>p.rank==='E-5');e5.approved='E-6';
+  const e8=people.find(p=>p.rank==='E-8');e8.ready=true;
+  people[5].low=true;people[30].low=true;
+  /* beds */
+  const cBeds=S.beds.filter(b=>S.rooms.find(r=>r.id===b.room).loc==='Center'&&b.pos!=='Cot');
+  const room=n=>S.rooms.find(r=>r.name===n).id;
+  const openLabels=['1-1','6-1','14-3','15-4','17-2','20-3','20-4','23-2','28-1'];
+  const bcBeds=cBeds.filter(b=>b.room===room('Room 13'));
+  const free=cBeds.filter(b=>!openLabels.includes(b.label)&&b.room!==room('Room 13'));
+  const order=[...people];
+  const bc=order.filter(p=>p.rank==='PRE'||p.rank==='Bootcamp'&&p.role!=='Recharge').slice(0,6);
+  bc.forEach((p,i)=>p.bed=bcBeds[i].id);
+  const rest=order.filter(p=>!p.bed);
+  /* lower-bunk people get lower beds */
+  rest.sort((a,b)=>b.low-a.low);
+  rest.forEach(p=>{let i=p.low?free.findIndex(b=>b.pos!=='Upper'):0;if(i<0)i=0;const b=free.splice(i,1)[0];if(b)p.bed=b.id});
+  const leftover=rest.filter(p=>!p.bed);
+  const cot=S.beds.find(b=>b.pos==='Cot');if(leftover[0])leftover[0].bed=cot.id;
+  leftover.slice(1).forEach(p=>{p.bed=null});
+  const gBeds=S.beds.filter(b=>S.rooms.find(r=>r.id===b.room).loc!=='Center');
+  grads.forEach((p,i)=>p.bed=gBeds[i].id);
+  S.holds.push({id:'h1',beds:cBeds.filter(b=>b.label==='20-3'||b.label==='20-4').map(b=>b.id),forName:'Expected arrival (transfer)',by:'David V.',until:addD(TODAY,2)});
+  /* history samples */
+  Object.values(S.persons).forEach(p=>{const i=rIdx(p.rank);if(i>3){S.hist.push({d:addD(p.entry,40),id:p.id,t:`Rank Bootcamp → Recruit · up`,by:'Bootcamp director'});S.hist.push({d:addD(TODAY,-Math.min(30,daysBetween(p.entry,TODAY)-5)),id:p.id,t:`Rank ${RANKS[i-1]} → ${p.rank} · up`,by:'Program director'})}});
+  S.hist.push({d:addD(TODAY,-17),id:e3.id,t:'Spiritual evaluation for SL1: not yet',by:'Executive staff consensus'});
+  /* former residents for the identity check */
+  const f1=mk('Resident','E-2',0,0,{first:'Darnell',last:'Price',dob:'1988-04-12',active:false,bed:null,exit:{date:addD(TODAY,-75),type:'Asked to leave',sub:'Failure to engage',wait:'30 days',scope:'This center',eligible:addD(TODAY,-45)},entry:addD(TODAY,-190)});
+  const f2=mk('Resident','E-1',0,0,{first:'Travis',last:'Boone',dob:'1992-09-03',active:false,bed:null,exit:{date:addD(TODAY,-20),type:'Asked to leave',sub:'Substance use',wait:'90 days',scope:'All centers',eligible:addD(TODAY,70)},entry:addD(TODAY,-140)});
+  const f3=mk('Graduate','Graduate',null,0,{first:'Calvin',last:'Reed',dob:'1985-02-27',active:false,bed:null,exit:{date:addD(TODAY,-300),type:'Graduated',eligible:null},entry:addD(TODAY,-760)});
+  const pre=people.filter(p=>p.rank==='PRE');seedPacket(pre[0],'full');seedPacket(pre[1],'some');
+  S.cap0=capacity(S);
+  return S;
+}
+function capacity(S){return S.beds.filter(b=>b.active&&b.pos!=='Cot'&&S.rooms.find(r=>r.id===b.room).loc==='Center'&&S.rooms.find(r=>r.id===b.room).active).length}
+
+/* ---------- INTAKE PACKET ---------- */
+const PK=[
+ {s:'Arrival',k:'photo',n:'Client photo identification',t:'auto'},
+ {s:'Intake',k:'app',n:'Intake application',t:'form'},
+ {s:'Intake',k:'income',n:'Declaration of income and residency',t:'form',sign:1},
+ {s:'Intake',k:'needs',n:'New Residents Needs Form',t:'form',sign:1},
+ {s:'Intake',k:'warrant',n:'Shelby County warrant background check',t:'form',sign:1},
+ {s:'Intake',k:'work',n:'Work History Questionnaire',t:'form'},
+ {s:'Intake',k:'spirit',n:'Spiritual Assessment Interview',t:'form'},
+ {s:'Releases and policies',k:'rel',n:'Authorization for release of information',t:'sign'},
+ {s:'Releases and policies',k:'bcc',n:'Consent for participation in Boot Camp',t:'sign'},
+ {s:'Releases and policies',k:'fire',n:'Fire evacuation plan',t:'sign'},
+ {s:'Releases and policies',k:'media',n:'Media release',t:'sign'},
+ {s:'Releases and policies',k:'medlia',n:'Medical and liability release',t:'sign'},
+ {s:'Releases and policies',k:'charity',n:'Charitable choice notice',t:'sign'},
+ {s:'Releases and policies',k:'moral',n:'Moral and ethical standard',t:'sign'},
+ {s:'Releases and policies',k:'civil',n:'Civil rights waiver and withdrawal from substance addiction',t:'sign'},
+ {s:'Releases and policies',k:'assign',n:'Assigned work release',t:'sign'},
+ {s:'Releases and policies',k:'wstmt',n:"Resident's work statement",t:'sign'},
+ {s:'Releases and policies',k:'genrel',n:'General release of all claims',t:'sign'},
+ {s:'Releases and policies',k:'pol',n:'Policies and procedures',t:'sign'},
+ {s:'Releases and policies',k:'drug',n:'Memo: drug and alcohol policy',t:'sign'},
+ {s:'Releases and policies',k:'slander',n:'Memo: speaking against the ministry',t:'sign'},
+ {s:'Releases and policies',k:'mhpol',n:'Mental health and medication policy',t:'sign'},
+ {s:'Releases and policies',k:'bcpol',n:'Boot Camp policies and procedures',t:'sign'},
+ {s:'Health (restricted)',k:'vitals',n:'Admissions vitals and orientation',t:'restricted'},
+ {s:'Health (restricted)',k:'nurse',n:'Nursing assessment',t:'restricted'},
+ {s:'Health (restricted)',k:'tb',n:'Tuberculosis screening and chart',t:'restricted'},
+ {s:'Health (restricted)',k:'prohib',n:'Prohibited medications acknowledgment',t:'restricted'},
+ {s:'State forms',k:'arpscreen',n:'TN-ARP simple screening',t:'state'},
+ {s:'State forms',k:'arpplan',n:'TN-ARP assessment summary and service plan',t:'state'},
+ {s:'State forms',k:'arprights',n:'TN-ARP informed choice: rights and responsibilities',t:'sign'},
+ {s:'State forms',k:'arprel',n:'TN-ARP authorization for release of information',t:'sign'},
+ {s:'State forms',k:'snap',n:'SNAP application (due within 24 hours)',t:'state'}];
+const WORD={rel:'I authorize Warriors Center to share the information named below with the person or agency listed, for the purpose stated, until I revoke this authorization in writing.',
+ bcc:'I voluntarily consent to be admitted to the Warriors Center 28-day Boot Camp program. I understand that it is a faith-based program and that I chose it freely.',
+ fire:'I have been instructed in the Warriors Center fire drill and evacuation procedures.',
+ media:'I grant Warriors Center permission to use my name, likeness, and voice in its promotional materials. I may decline this release without affecting my participation.',
+ medlia:'I give my consent for emergency medical care while I am in the program and release Warriors Center from claims arising from my participation.',
+ charity:'If I object to the religious character of this organization, I have the right to be referred to an alternative provider of substance abuse services.',
+ moral:'I have read the Warriors Center moral and ethical standard and agree to abide by it while I am in the program.',
+ civil:'I understand Warriors Center is an evangelical Christian discipleship ministry and is not a detoxification facility. I voluntarily give my consent to its procedures.',
+ assign:'I understand the hazards of assigned work and accept responsibility for my safety while performing it.',
+ wstmt:'I understand that work I perform for Warriors Center is done as a volunteer and as part of my training, not as employment.',
+ genrel:'In consideration of my admission to the program, I release Warriors Center and its staff from claims arising from my participation.',
+ pol:'I have read and understood the policies and procedures of Warriors Center and agree to abide by them, understanding they may change with notice.',
+ drug:'I understand the consequences of bringing or using illegal drugs or alcohol, and of failing to report it.',
+ slander:'I understand the consequences of speaking negatively about Warriors Center, its founder, or its staff, and I commit to support the mission.',
+ mhpol:'I understand that Warriors Center is not a mental health center and that certain medications are not allowed in its residential programs.',
+ bcpol:'I have read the Boot Camp policies and procedures and understand that a major rule violation during Boot Camp may result in dismissal.',
+ arprights:'I have been informed of my rights and responsibilities as a recipient of Tennessee Addictions Recovery Program services.',
+ arprel:'I authorize the release of my ARP screening, assessment, and service information to the State of Tennessee to authorize and evaluate my services.',
+ income:'I declare that the income information above is true, and that my citizenship and residency are as stated.',
+ needs:'I have identified the items above that I need.',
+ warrant:'I certify that I do not have any outstanding warrants that I am aware of. Falsification of this document is cause for immediate discharge.'};
+const YN=['Yes','No'];
+const FORMS={
+ app:[['nick','Nickname'],['pob','Place of birth'],['addr','Last address'],['city','City, state, zip'],['phone','Phone'],['marital','Marital status','sel',['Single','Married','Divorced','Separated','Widowed']],['edu','Education','sel',['Less than high school','High school or GED','Some college','College degree','Trade certificate']],['vet','Veteran','sel',YN],['homeless','Homeless at arrival','sel',YN],['ref','Referral source','sel',['Family','Church','Court or probation','Hospital or detox','Self','Former resident','Other']],['refby','Referred by'],['near','Nearest relative and phone'],['emerg','Emergency contact and phone'],['emp','Last employer'],['prev','Previous resident','sel',['No','Yes']]],
+ income:[['inc','Income in the last 30 days ($)'],['cit','U.S. citizen or legal alien','sel',YN],['tn','Tennessee resident','sel',YN]],
+ needs:[['n','Items needed','checks',['Shelter','Clothing','Food','Medical attention (transportation provided)','Psychiatric attention (transportation provided)','Spiritual help or guidance','Transportation to doctor visit','Transportation to court or legal appointment']],['when','Appointments and dates']],
+ warrant:[['done','Shelby County warrant check completed','sel',YN],['res','Result','sel',['No warrants found','Warrant found (see notes)']],['note','Notes']],
+ work:[['dl','Valid driver’s license','sel',YN],['dls','Issuing state and expiration'],['grade','Highest grade completed (0-12)'],['hs','High school graduate','sel',YN],['ged','GED','sel',['Yes','No','N/A']],['eng','Reads and writes English','sel',YN],['train','Job training or certifications'],['skills','Special work skills'],['jobs','Past jobs and responsibilities','area'],['pref','First choice of work during the program']],
+ spirit:[['fam','What religion did your family practice when you were growing up?','area'],['cur','Do you practice a religion currently?','area'],['god','Do you believe in God or a higher power?','area'],['exp','What have been important experiences and thoughts about God?','area'],['prayer','Do you pray? When, and in what ways?','area']]};
+const pkDone=(p,it)=>{const r=p.pk&&p.pk[it.k];if(!r)return false;if(it.t==='form')return !!r.data&&(!it.sign||!!r.sig);if(it.t==='sign')return !!r.sig;return !!r.at};
+const pkCount=p=>PK.filter(it=>pkDone(p,it)).length;
+function fakeSig(name){try{const c=document.createElement('canvas');c.width=300;c.height=80;const x=c.getContext('2d');x.font='italic 34px "Brush Script MT","Segoe Script",cursive';x.fillStyle='#1b2a4a';x.fillText(name,12,52);x.strokeStyle='#1b2a4a';x.beginPath();x.moveTo(12,62);x.quadraticCurveTo(150,72,280,58);x.stroke();return c.toDataURL('image/png')}catch(e){return ''}}
+function seedPacket(p,level){p.pk={};const by='Bootcamp director',sig=fakeSig(fullName(p)),wit=fakeSig('J. Morgan');
+ PK.forEach((it,i)=>{if(level==='some'&&i>4)return;if(level==='full'&&it.k==='snap')return;const r={at:p.entry,by};
+  if(it.t==='form')r.data=sampleData(it.k);if(it.t==='sign'||it.sign){if(level==='full'||it.t!=='sign'){r.sig=level==='full'?sig:null;r.wit=level==='full'?wit:null}}
+  if(level==='some'&&it.sign)r.sig=null;p.pk[it.k]=r})}
+const SAMP={app:{nick:'',pob:'Jackson, TN',addr:'Staying with a cousin',city:'Memphis, TN 38114',phone:'901-555-0148',refby:'Aunt (former donor)',near:'Aunt, 901-555-0193',emerg:'Cousin, 901-555-0177',emp:'Warehouse temp work'},income:{inc:'0'},needs:{when:'Probation check-in next Tuesday'},warrant:{note:''},work:{dls:'',grade:'11',train:'Forklift (expired)',skills:'Painting, yard work',jobs:'Warehouse loader, 2 years; restaurant dishwasher, 1 year',pref:'Lawn crew'},spirit:{fam:'Baptist; went to church with my grandmother',cur:'Not lately',god:'Yes',exp:'Prayed in jail and felt peace',prayer:'Sometimes at night'}};
+function sampleData(k){const d={},s=SAMP[k]||{};(FORMS[k]||[]).forEach(([f,l,t,o])=>{d[f]=f in s?s[f]:t==='sel'?(f==='dl'||f==='hs'||f==='vet'?'No':o[0]):t==='checks'?[o[0],o[1],o[5]]:''});return d}
+
+function formHTML(k,d){return `<div class="grid2">${FORMS[k].map(([f,l,t,o])=>{const v=d[f];
+  if(t==='sel')return `<div><label for="f_${f}">${esc(l)}</label><select id="f_${f}"><option value="">Choose</option>${o.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select></div>`;
+  if(t==='checks')return `<div style="grid-column:1/-1"><label>${esc(l)}</label>${o.map(x=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:6px 0"><input type="checkbox" data-c="${f}" value="${esc(x)}" style="width:22px;min-height:22px"${(v||[]).includes(x)?' checked':''}> ${esc(x)}</label>`).join('')}</div>`;
+  if(t==='area')return `<div style="grid-column:1/-1"><label for="f_${f}">${esc(l)}</label><textarea id="f_${f}" rows="2" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);font:inherit;font-size:16px;color:inherit">${esc(v||'')}</textarea></div>`;
+  return `<div><label for="f_${f}">${esc(l)}</label><input id="f_${f}" value="${esc(v||'')}"></div>`}).join('')}</div>`}
+function readForm(k){const data={};FORMS[k].forEach(([f,l,t])=>{data[f]=t==='checks'?[...V().querySelectorAll(`[data-c="${f}"]:checked`)].map(x=>x.value):$('#f_'+f).value.trim()});return data}
+function sigPad(c){const x=c.getContext('2d');let ink=false,dn=false;x.lineWidth=3;x.lineCap='round';x.strokeStyle='#1b2a4a';
+  const pt=e=>{const b=c.getBoundingClientRect();return [(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]};
+  c.onpointerdown=e=>{dn=true;c.setPointerCapture(e.pointerId);const [a,b]=pt(e);x.beginPath();x.moveTo(a,b)};
+  c.onpointermove=e=>{if(!dn)return;const [a,b]=pt(e);x.lineTo(a,b);x.stroke();ink=true};c.onpointerup=()=>{dn=false};
+  return {ink:()=>ink,clear:()=>{x.clearRect(0,0,c.width,c.height);ink=false},url:()=>{const s=document.createElement('canvas');s.width=300;s.height=80;s.getContext('2d').drawImage(c,0,0,300,80);return s.toDataURL('image/png')}}}
+function packet(){
+  const list=active().filter(p=>p.pk);
+  if(!ui.pkP||!P(ui.pkP)||!P(ui.pkP).pk){ui.pkP=null;
+    V().innerHTML=`<h2 style="margin-bottom:10px">Intake packets</h2><p class="mut">Every new arrival gets a packet. The Chart Check-Off List keeps itself.</p><div class="card">${list.length?list.map(p=>{const n=pkCount(p),due=addD(p.entry,1),od=n<PK.length&&TODAY>due;return `<div class="li">${av(p)}<div class="grow"><b>${esc(fullName(p))}</b><div class="sm mut">${p.id} · arrived ${fmt(p.entry)}</div></div><span class="pill ${n===PK.length?'':od?'b':'w'}">${n===PK.length?'Complete':od?'Overdue':'Due '+fmt(due)} · ${n} of ${PK.length}</span><button data-pk="${p.id}">Open</button></div>`}).join(''):'<p class="mut">No packets in progress. Record an arrival to start one.</p>'}</div>`;
+    V().querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{ui.pkP=b.dataset.pk;ui.pkMode='check';packet()});return}
+  const p=P(ui.pkP);const mode=ui.pkMode||'check';
+  const head=`<button id="pkb" style="margin-bottom:10px">← All packets</button><div class="card" style="margin-bottom:12px"><div class="row">${av(p)}<div class="grow"><b style="font-size:18px">${esc(fullName(p))}</b><div class="sm mut">${p.id} · arrived ${fmt(p.entry)} · ${esc(p.rank)}</div></div><div style="min-width:200px"><div class="sm" style="text-align:right">${pkCount(p)} of ${PK.length} complete</div><div style="height:8px;background:var(--line);border-radius:4px;margin-top:4px"><div style="height:8px;border-radius:4px;background:var(--gold);width:${Math.round(pkCount(p)/PK.length*100)}%"></div></div></div></div></div>`;
+  if(mode==='check'){
+    const secs=[...new Set(PK.map(i=>i.s))];const unsigned=PK.filter(it=>(it.t==='sign'||(it.sign&&p.pk[it.k]&&p.pk[it.k].data))&&!(p.pk[it.k]&&p.pk[it.k].sig)).length;
+    const lab={auto:'At arrival',form:'Fill in',sign:'Sign',restricted:'Restricted',state:'State form'};
+    V().innerHTML=head+`<div class="row" style="margin-bottom:12px"><button class="pri" id="pkk">Hand tablet to resident</button><button id="pks">Staff-led signing (${unsigned} to sign)</button><button id="pkv">View signed packet</button></div>
+    <p class="sm mut" style="margin:-4px 0 12px">Two ways to run it: the resident fills in and signs everything on a locked tablet, then staff review; or staff lead the forms and the resident only signs.</p>
+    ${p.pkReview?`<div class="msg w row"><span class="grow">The resident finished a tablet session. Staff review is waiting.</span><button id="pkr">Review now</button></div>`:''}
+    ${secs.map(s=>`<div class="card" style="margin-bottom:10px"><h3 style="margin-bottom:4px">${s==='Health (restricted)'?'🔒 ':''}${s}</h3>${s==='Health (restricted)'?'<p class="sm mut">Held in a separately restricted area. Only authorized staff open these forms.</p>':s==='State forms'?'<p class="sm mut">In the live system, Power Automate fills the state PDFs from the profile and saves them to the center folder.</p>':''}
+    ${PK.filter(i=>i.s===s).map(it=>{const r=p.pk[it.k],d=pkDone(p,it),needSig=it.t==='form'&&r&&r.data&&it.sign&&!r.sig;
+      return `<div class="li"><span style="width:22px;color:var(--ev);font-weight:700">${d?'✓':''}</span><div class="grow">${esc(it.n)}<div class="sm mut">${d?`${fmt(r.at)} · ${esc(r.by)}${r.how==='resident'&&it.t==='form'?(r.rev?' · reviewed by '+esc(r.rev):' · awaiting staff review'):''}${r.help?' · with staff help':''}`:needSig?'Filled in · needs signature':lab[it.t]}</div></div>
+      ${it.t==='form'?`<button data-f="${it.k}">${r&&r.data?'Edit':'Fill in'}</button>`:it.t==='restricted'||it.t==='state'?(d?'':`<button data-m="${it.k}">${it.t==='restricted'?'Mark complete (authorized)':'Mark submitted'}</button>`):it.t==='auto'?'':''}</div>`}).join('')}</div>`).join('')}`;
+    V().querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ui.pkMode='form:'+b.dataset.f;packet()});
+    V().querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{p.pk[b.dataset.m]={at:TODAY,by:'Bootcamp director'};save();packet()});
+    $('#pks').onclick=()=>{ui.pkMode='sign';ui.pkQ=null;packet()};$('#pkk').onclick=()=>{ui.kq=null;ui.pkMode='kiosk';packet()};if($('#pkr'))$('#pkr').onclick=()=>{ui.pkMode='review';packet()};$('#pkv').onclick=()=>{ui.pkMode='view';packet()};
+  }
+  if(mode.startsWith('form:')){const k=mode.slice(5),it=PK.find(i=>i.k===k),r=p.pk[k]||{},d=r.data||{};const back=ui.pkRet||'check';
+    V().innerHTML=head+`<div class="card" style="max-width:760px"><h3>${esc(it.n)}</h3><p class="sm mut">${r.how==='resident'?'Filled in by the resident on the tablet. Staff can correct anything unclear before approving.':'Staff-led: staff asks the questions and enters the answers.'}${it.sign?' The resident signs it in the signing session.':''}</p><form id="ff">${formHTML(k,d)}
+      <div class="row" style="margin-top:14px"><button class="pri">Save</button><button type="button" id="fx">Cancel</button></div></form></div>`;
+    $('#fx').onclick=()=>{ui.pkMode=back;ui.pkRet=null;packet()};
+    $('#ff').onsubmit=e=>{e.preventDefault();const data=readForm(k);
+      p.pk[k]=Object.assign({},r,{data,at:TODAY,by:r.how==='resident'?r.by:'Bootcamp director',how:r.how||'staff',edited:r.how==='resident'?true:r.edited});addHist(p.id,`Intake packet: ${it.n} ${r.how==='resident'?'corrected by staff':'filled in (staff-led)'}`);save();ui.pkMode=back;ui.pkRet=null;packet()}}
+  if(mode==='kiosk'){
+    if(!ui.kq){const forms=Object.keys(FORMS).filter(k=>!(p.pk[k]&&p.pk[k].data)).map(k=>({f:k}));const signs=PK.filter(it=>(it.t==='sign'||it.sign)&&!(p.pk[it.k]&&p.pk[it.k].sig)).map(it=>({s:it.k}));ui.kq={steps:[...forms,...signs],i:0,unlock:false}}
+    const Q=ui.kq;document.body.classList.add('locked');const done=Q.i>=Q.steps.length;const st=done?null:Q.steps[Q.i];const it=st&&PK.find(x=>x.k===(st.f||st.s));
+    const nForms=Q.steps.filter(x=>x.f).length;
+    V().innerHTML=`<div class="phone kiosk" style="max-width:680px"><div class="card" style="border-radius:20px;border-width:8px;border-color:var(--line)">
+    <div class="row" style="margin-bottom:8px"><span style="background:#fff;border-radius:6px;padding:3px;display:flex"><img src="${LOGO}" alt="" style="height:34px"></span><b class="grow">${done?'All done':esc(it.n)}</b><span class="sm mut">${done?'':st.f?`Form ${Q.i+1} of ${nForms}`:`Signature ${Q.i-nForms+1} of ${Q.steps.length-nForms}`}</span></div>
+    <div style="height:6px;background:var(--line);border-radius:3px;margin-bottom:14px"><div style="height:6px;border-radius:3px;background:var(--gold);width:${Math.round(Q.i/Math.max(1,Q.steps.length)*100)}%"></div></div>
+    ${done?`<p style="font-size:20px">Thank you, ${esc(p.first)}. Please hand the tablet back to a staff member.</p><label for="pin">Staff PIN to unlock</label><input id="pin" type="password" inputmode="numeric" style="max-width:200px"><p class="sm mut">Demo PIN: 1234</p><div class="msg" id="kerr" style="display:none"></div><button class="pri" id="kun">Unlock and review</button>`:
+    st.f?`<p class="mut" style="margin-top:0">Answer as best you can. Ask a staff member if you need help.</p><form id="kf">${formHTML(st.f,(p.pk[st.f]||{}).data||{})}<div class="row" style="margin-top:14px">${Q.i>0?'<button type="button" id="kb">Back</button>':''}<span class="grow"></span><button class="pri">Next</button></div></form>`:
+    `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:6px;max-height:240px;overflow:auto">${p.pk[it.k]&&p.pk[it.k].data?`<table><tbody>${Object.entries(p.pk[it.k].data).map(([f,v])=>`<tr><th>${esc((FORMS[it.k].find(x=>x[0]===f)||[,f])[1])}</th><td>${esc(Array.isArray(v)?v.join(', '):v)}</td></tr>`).join('')}</tbody></table>`:''}<p style="margin:8px 0 0">${esc(WORD[it.k]||'')}</p></div><p class="sm mut" style="margin:0 0 10px">Sample wording for the demo.</p>
+    <label>Your signature</label><canvas id="pad" width="600" height="160" style="width:100%;height:140px;border:1px dashed var(--mut);border-radius:10px;background:#fff;touch-action:none;display:block"></canvas><div class="msg" id="kerr" style="display:none"></div>
+    <div class="row" style="margin-top:10px"><button id="pc">Clear</button><button id="kb">Back</button><span class="grow"></span><button class="pri" id="ks">Sign and continue</button></div>`}
+    ${done?'':`<details style="margin-top:14px"><summary class="sm mut">Staff: end session</summary><div class="row" style="margin-top:8px"><input id="pin" type="password" inputmode="numeric" placeholder="Staff PIN" style="max-width:160px"><button id="kun">Unlock</button><span class="sm mut">Progress is kept.</span></div><div class="msg" id="kerr" style="display:none"></div></details>`}</div></div>`;
+    const kerr=t=>{const e=$('#kerr');e.className='msg b';e.textContent=t;e.style.display='block'};
+    $('#kun').onclick=()=>{if($('#pin').value!=='1234')return kerr('That PIN is not right.');document.body.classList.remove('locked');
+      Object.entries(Q.sigs||{}).forEach(([k,u])=>{p.pk[k]=Object.assign({},p.pk[k]||{},{sig:u,at:TODAY,by:'Resident (self-completed)',how:'resident'})});
+      if(Q.i>0){p.pkReview=true;addHist(p.id,`Intake packet: resident completed ${Q.i} step${Q.i>1?'s':''} on the tablet`,'Resident')}save();ui.kq=null;ui.pkMode=p.pkReview?'review':'check';packet()};
+    if(done)return;
+    if($('#kb'))$('#kb').onclick=e=>{e.preventDefault();Q.i=Math.max(0,Q.i-1);packet()};
+    if(st.f){$('#kf').onsubmit=e=>{e.preventDefault();const r=p.pk[st.f]||{};p.pk[st.f]=Object.assign({},r,{data:readForm(st.f),at:TODAY,by:'Resident (self-completed)',how:'resident',rev:null});save();Q.i++;packet()};return}
+    const pd=sigPad($('#pad'));$('#pc').onclick=pd.clear;
+    $('#ks').onclick=()=>{if(!pd.ink())return kerr('Please sign in the box to continue.');Q.sigs=Q.sigs||{};Q.sigs[st.s]=pd.url();Q.i++;packet()};
+  }
+  if(mode==='review'){
+    const forms=Object.keys(FORMS).filter(k=>p.pk[k]&&p.pk[k].how==='resident'&&!p.pk[k].rev);const sigs=PK.filter(it=>p.pk[it.k]&&p.pk[it.k].sig&&!p.pk[it.k].wit);
+    V().innerHTML=head+`<div class="card" style="max-width:820px"><h3>Staff review</h3><p class="sm mut">The resident filled these in on the tablet. Check the answers, correct anything unclear, then witness and approve.</p>
+    ${forms.map(k=>{const it=PK.find(i=>i.k===k),r=p.pk[k];return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0"><div class="row"><b class="grow">${esc(it.n)}</b>${r.edited?'<span class="pill g">Corrected by staff</span>':''}<button data-e="${k}">Edit</button></div><table style="margin-top:6px"><tbody>${Object.entries(r.data).map(([f,v])=>`<tr><th>${esc((FORMS[k].find(x=>x[0]===f)||[,f])[1])}</th><td>${esc(Array.isArray(v)?v.join(', '):v)||'<span class="pill w">Blank</span>'}</td></tr>`).join('')}</tbody></table></div>`}).join('')||'<p class="mut">No forms waiting for review.</p>'}
+    <p><b>${sigs.length}</b> signed document${sigs.length===1?'':'s'} waiting for a staff witness.</p>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:8px 0"><input type="checkbox" id="help" style="width:20px;min-height:20px"> Staff helped the resident complete some forms</label>
+    <label for="wn">Reviewed and witnessed by</label><select id="wn" style="max-width:280px"><option>Bootcamp director</option><option>Assistant director</option><option>Executive director</option></select>
+    <label style="margin-top:10px">Witness signature</label><canvas id="pad" width="600" height="160" style="width:100%;max-width:560px;height:120px;border:1px dashed var(--mut);border-radius:10px;background:#fff;touch-action:none;display:block"></canvas>
+    <div class="msg" id="rerr" style="display:none"></div><div class="row" style="margin-top:10px"><button id="pc">Clear</button><button class="pri" id="rap">Approve and file</button><button id="rbk">Later</button></div></div>`;
+    V().querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ui.pkRet='review';ui.pkMode='form:'+b.dataset.e;packet()});
+    const pd=sigPad($('#pad'));$('#pc').onclick=pd.clear;$('#rbk').onclick=()=>{ui.pkMode='check';packet()};
+    $('#rap').onclick=()=>{if(!pd.ink()){const e=$('#rerr');e.className='msg b';e.textContent='Sign as witness to approve.';e.style.display='block';return}const wn=$('#wn').value,u=pd.url(),help=$('#help').checked;
+      forms.forEach(k=>{p.pk[k].rev=wn;p.pk[k].help=help});sigs.forEach(it=>{p.pk[it.k].wit=u;p.pk[it.k].witBy=wn});p.pkReview=false;
+      addHist(p.id,`Intake packet reviewed and approved${help?' (completed with staff help)':''}`,wn);save();ui.pkMode='view';packet()};
+  }
+  if(mode==='sign'){
+    if(!ui.pkQ)ui.pkQ={q:PK.filter(it=>(it.t==='sign'||(it.sign&&p.pk[it.k]&&p.pk[it.k].data))&&!(p.pk[it.k]&&p.pk[it.k].sig)).map(i=>i.k),i:0,sigs:{}};
+    const Q=ui.pkQ;const witness=Q.i>=Q.q.length;
+    if(!Q.q.length){V().innerHTML=head+`<div class="card phone"><p>Nothing waiting for a signature. Fill in the forms that need one first.</p><button id="sx">Back to checklist</button></div>`;$('#sx').onclick=()=>{ui.pkMode='check';packet()};return}
+    const it=witness?null:PK.find(i=>i.k===Q.q[Q.i]);const r=it&&p.pk[it.k];
+    V().innerHTML=`<div class="phone" style="max-width:640px"><div class="card" style="border-radius:20px;border-width:8px;border-color:var(--line)">
+    <div class="row" style="margin-bottom:8px"><span class="logo" style="background:#fff;border-radius:6px;padding:3px;display:flex"><img src="${LOGO}" alt="" style="height:34px"></span><b class="grow">${witness?'Staff witness':esc(it.n)}</b><span class="sm mut">${witness?'Last step':`Document ${Q.i+1} of ${Q.q.length}`}</span></div>
+    <div style="height:5px;background:var(--line);border-radius:3px;margin-bottom:12px"><div style="height:5px;border-radius:3px;background:var(--gold);width:${Math.round(Q.i/Q.q.length*100)}%"></div></div>
+    ${witness?`<p>${esc(fullName(p))} signed ${Q.q.length} document${Q.q.length>1?'s':''}. The staff member who administered the packet signs once as witness for all of them.</p><label for="wn">Witness</label><select id="wn"><option>Bootcamp director</option><option>Assistant director</option><option>Executive director</option></select>`:
+    `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:6px;max-height:220px;overflow:auto">${r&&r.data?`<table><tbody>${Object.entries(r.data).map(([f,v])=>`<tr><th>${esc((FORMS[it.k].find(x=>x[0]===f)||[,f])[1])}</th><td>${esc(Array.isArray(v)?v.join(', '):v)}</td></tr>`).join('')}</tbody></table>`:''}<p style="margin:${r&&r.data?'10px':'0'} 0 0">${esc(WORD[it.k]||'')}</p></div><p class="sm mut" style="margin:0 0 10px">Sample wording for the demo. The live packet uses the full approved text.</p>`}
+    <label>${witness?'Witness signature':'Resident signature'}</label><canvas id="pad" width="600" height="160" style="width:100%;height:130px;border:1px dashed var(--mut);border-radius:10px;background:#fff;touch-action:none;display:block"></canvas>
+    <div class="msg" id="perr" style="display:none"></div>
+    <div class="row" style="margin-top:10px"><button id="pc">Clear</button>${Q.i>0?'<button id="pp">Back</button>':''}<span class="grow"></span><button class="pri" id="pn">${witness?'Witness and finish':'Sign and continue'}</button></div>
+    <button id="sx" style="margin-top:10px;width:100%">Pause and return to checklist</button></div></div>`;
+    const c=$('#pad'),x=c.getContext('2d');let ink=false,dn=false;x.lineWidth=3;x.lineCap='round';x.strokeStyle='#1b2a4a';
+    const pt=e=>{const b=c.getBoundingClientRect();return [(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]};
+    c.onpointerdown=e=>{dn=true;c.setPointerCapture(e.pointerId);const [a,b]=pt(e);x.beginPath();x.moveTo(a,b)};
+    c.onpointermove=e=>{if(!dn)return;const [a,b]=pt(e);x.lineTo(a,b);x.stroke();ink=true};
+    c.onpointerup=()=>{dn=false};
+    $('#pc').onclick=()=>{x.clearRect(0,0,c.width,c.height);ink=false};
+    if($('#pp'))$('#pp').onclick=()=>{Q.i--;packet()};
+    $('#sx').onclick=()=>{ui.pkMode='check';ui.pkQ=null;packet()};
+    $('#pn').onclick=()=>{if(!ink){const e=$('#perr');e.className='msg b';e.textContent='A signature is needed to continue.';e.style.display='block';return}
+      const s=document.createElement('canvas');s.width=300;s.height=80;s.getContext('2d').drawImage(c,0,0,300,80);const url=s.toDataURL('image/png');
+      if(!witness){Q.sigs[it.k]=url;Q.i++;packet();return}
+      const wn=$('#wn').value;Q.q.forEach(k=>{p.pk[k]=Object.assign({},p.pk[k]||{},{sig:Q.sigs[k],wit:url,witBy:wn,at:TODAY,by:wn})});
+      addHist(p.id,`Intake packet: ${Q.q.length} documents signed and witnessed`,wn);save();ui.pkQ=null;ui.pkMode='view';packet()};
+  }
+  if(mode==='view'){
+    const pages=PK.filter(it=>p.pk[it.k]);
+    V().innerHTML=head+`<div class="row noprint" style="margin-bottom:10px"><button id="vb">Back to checklist</button><span class="sm mut grow">In the live system this is saved as one signed PDF in the resident's record. Here it is shown as pages.</span></div>
+    <div style="display:grid;gap:12px;max-width:820px">${pages.map((it,i)=>{const r=p.pk[it.k];return `<div style="background:#fff;color:#1b2620;border:1px solid #d8d2c0;border-radius:6px;padding:18px 22px">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #e5dfcf;padding-bottom:8px;margin-bottom:10px"><img src="${LOGO}" alt="" style="height:36px"><b style="font-family:'Inter Tight';font-size:17px;flex:1">${esc(it.n)}</b><span style="font-size:12px;color:#5f6b63">Page ${i+1} of ${pages.length}</span></div>
+      <div style="font-size:13px;color:#5f6b63;margin-bottom:8px">${esc(fullName(p))} · ${p.id}</div>
+      ${it.t==='restricted'?'<p style="color:#8a5a00">Restricted health information. Visible only to authorized staff.</p>':it.t==='state'?'<p style="color:#5f6b63">State form, filled from the profile and filed separately.</p>':it.t==='auto'?`<p>Photo taken at arrival for identification only.</p>${p.photo?`<img src="${p.photo}" alt="" style="width:90px;border-radius:6px">`:''}`:''}
+      ${r.data?`<table style="font-size:13px"><tbody>${Object.entries(r.data).map(([f,v])=>`<tr><th style="color:#5f6b63">${esc((FORMS[it.k].find(x=>x[0]===f)||[,f])[1])}</th><td>${esc(Array.isArray(v)?v.join(', '):v)}</td></tr>`).join('')}</tbody></table>`:''}
+      ${WORD[it.k]?`<p style="font-size:14px">${esc(WORD[it.k])}</p>`:''}
+      ${r.sig||r.wit?`<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:8px">${r.sig?`<div><img src="${r.sig}" alt="Resident signature" style="height:48px;display:block"><div style="font-size:12px;border-top:1px solid #999">Resident · ${fmt(r.at)}</div></div>`:''}${r.wit?`<div><img src="${r.wit}" alt="Witness signature" style="height:48px;display:block"><div style="font-size:12px;border-top:1px solid #999">Witness · ${esc(r.witBy||r.by)}</div></div>`:''}</div>`:r.at?`<div style="font-size:12px;color:#5f6b63">Completed ${fmt(r.at)} · ${esc(r.by)}</div>`:''}
+      </div>`}).join('')||'<p class="mut">Nothing completed yet.</p>'}</div>`;
+    $('#vb').onclick=()=>{ui.pkMode='check';packet()};
+  }
+  if($('#pkb'))$('#pkb').onclick=()=>{ui.pkP=null;packet()};
+}
+
+/* ---------- state ---------- */
+const KEY='wc_registry_demo_v2';
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.persons)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const P=id=>S.persons[id], B=id=>S.beds.find(b=>b.id===id), R=id=>S.rooms.find(r=>r.id===id);
+const occ=bid=>Object.values(S.persons).find(p=>p.active&&p.bed===bid);
+const holdOf=bid=>S.holds.find(h=>h.beds.includes(bid));
+const bedName=bid=>{const b=B(bid);if(!b)return'No bed';const r=R(b.room);return `${r.name} · ${b.label} (${b.pos.toLowerCase()})`};
+const addHist=(id,t,by)=>S.hist.push({d:TODAY,id,t,by:by||'Bootcamp director'});
+const active=()=>Object.values(S.persons).filter(p=>p.active);
+
+/* ---------- router ---------- */
+const views={today,arrival,packet,beds,residents,scan,badges,setup};
+let ui={loc:'Center',sel:null,pend:[],warnReason:'',arr:{step:1},prof:null,q:'',session:null,last:null,setupLoc:'Center',census:false};
+function go(){if(document.body.classList.contains('locked')&&location.hash!=='#packet'){location.hash='#packet';return}const h=(location.hash||'#today').slice(1);const v=views[h]?h:'today';document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));views[v]();}
+window.addEventListener('hashchange',go);
+$('#reset').onclick=()=>{S=seed();save();ui.pend=[];ui.sel=null;ui.arr={step:1};ui.prof=null;go()};
+
+/* ---------- TODAY ---------- */
+function suggestions(){
+  const out=[];
+  active().forEach(p=>{
+    if(p.rank==='PRE'&&daysBetween(p.entry,TODAY)>=3)out.push({p,to:'Bootcamp',why:`${daysBetween(p.entry,TODAY)} days of PRE complete`});
+    if(p.rank==='Bootcamp'&&p.role!=='Recharge'&&p.classDays>=20)out.push({p,to:'Recruit',why:'20 of 20 class days'});
+    if(p.rank==='E-8'&&p.ready)out.push({p,to:'E-9',why:'Coursework complete, eligible for E-9',review:true});
+  });return out}
+function today(){
+  const a=active();const inC=a.filter(p=>p.bed&&R(B(p.bed).room).loc==='Center');
+  const open=S.beds.filter(b=>b.active&&b.pos!=='Cot'&&R(b.room).loc==='Center'&&R(b.room).active&&!occ(b.id)&&!holdOf(b.id)).length;
+  const cnt=f=>inC.filter(f).length;
+  const sug=suggestions();const appr=a.filter(p=>p.approved);
+  const arrivals=S.hist.filter(h=>h.t.startsWith('Arrived')&&daysBetween(h.d,TODAY)<7).length;
+  V().innerHTML=`<div class="tiles">
+  <div class="tile"><b>${inC.length}</b>in house tonight</div>
+  <div class="tile"><b>${cnt(p=>p.rank==='PRE'||p.rank==='Bootcamp'&&p.role!=='Recharge')}</b>PRE and bootcamp</div>
+  <div class="tile"><b>${cnt(p=>p.role==='Recharge')}</b>Recharge</div>
+  <div class="tile"><b>${cnt(p=>p.role==='Resident'&&rIdx(p.rank)>=2)}</b>program</div>
+  <div class="tile"><b>${cnt(p=>p.role==='Help Staff'||p.role==='Graduate')}</b>staff and graduates</div>
+  <div class="tile"><b>${open}</b>open beds (of ${capacity(S)})</div>
+  <div class="tile"><b>${arrivals}</b>arrivals, last 7 days</div></div>
+  <div class="two"><div class="card"><h3>Suggested moves</h3><p class="sm mut">The system knows when these are due. One tap confirms and logs them.</p>
+  ${sug.length?sug.map((s,i)=>`<div class="li">${av(s.p)}<div class="grow"><b>${esc(fullName(s.p))}</b><div class="sm mut">${esc(s.p.rank)} → ${s.to} · ${esc(s.why)}</div></div>${s.review?`<button data-open="${s.p.id}">Review</button>`:`<button class="pri" data-sug="${i}">Confirm</button>`}</div>`).join(''):'<p class="mut">Nothing due right now.</p>'}</div>
+  <div class="card"><h3>Approved at the Monday meeting</h3><p class="sm mut">Rank-ups approved by executive staff, waiting for the house meeting.</p>
+  ${appr.length?appr.map(p=>`<div class="li">${av(p)}<div class="grow"><b>${esc(fullName(p))}</b><div class="sm mut">${esc(p.rank)} → ${p.approved}${GATE[p.approved]&&(p.sl??0)<GATE[p.approved]?' · <span class="pill w">gate check needed</span>':''}</div></div><button data-open="${p.id}">Open</button></div>`).join(''):'<p class="mut">None waiting.</p>'}
+  <h3 style="margin-top:16px">Needs attention</h3>
+  ${a.filter(p=>!p.bed).map(p=>`<div class="li"><span class="pill w">No bed</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
+  ${a.filter(p=>p.bed&&B(p.bed).pos==='Cot').map(p=>`<div class="li"><span class="pill w">On a cot</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
+  ${a.filter(p=>p.pk&&pkCount(p)<PK.length).map(p=>`<div class="li"><span class="pill ${TODAY>addD(p.entry,1)?'b':'w'}">Intake packet ${pkCount(p)} of ${PK.length}</span><span class="grow">${esc(fullName(p))}</span><a href="#packet" data-pkl="${p.id}">Open</a></div>`).join('')}
+  ${a.filter(p=>p.ident==='Provisional').map(p=>`<div class="li"><span class="pill g">Provisional WCID</span><span class="grow">${esc(fullName(p))} · confirm with SSN at the SNAP application</span></div>`).join('')}
+  </div></div>`;
+  V().querySelectorAll('[data-sug]').forEach(b=>b.onclick=()=>{const s=sug[+b.dataset.sug];const from=s.p.rank;s.p.rank=s.to;addHist(s.p.id,`Rank ${from} → ${s.to} · up (routine, confirmed)`);if(s.to==='Bootcamp'){}save();today()});
+  V().querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ui.prof=b.dataset.open;location.hash='#residents'});
+  V().querySelectorAll('[data-pkl]').forEach(b=>b.onclick=()=>{ui.pkP=b.dataset.pkl;ui.pkMode='check'});
+}
+
+/* ---------- ARRIVAL ---------- */
+function arrival(){
+  const A=ui.arr;const st=A.step;
+  let h=`<div class="phone"><div class="card"><div class="steps">${[1,2,3,4].map(i=>`<span class="${i<=st?'on':''}"></span>`).join('')}</div>`;
+  if(st===1){h+=`<h2>New arrival</h2><p class="sm mut">Takes about a minute. The full profile comes later, at the SNAP application.</p>
+  <form id="af"><div class="grid2"><div><label for="fn">First name</label><input id="fn" required value="${esc(A.first||'')}"></div><div><label for="ln">Last name</label><input id="ln" required value="${esc(A.last||'')}"></div></div>
+  <div class="grid2" style="margin-top:10px"><div><label for="dob">Date of birth</label><input id="dob" type="date" required value="${esc(A.dob||'')}"></div><div><label for="ed">Entry date</label><input id="ed" type="date" value="${esc(A.entry||TODAY)}"></div></div>
+  <div style="margin-top:10px"><label for="et">Entry type</label><select id="et">${['New','Returning (left without graduating)','Recharge','Transfer in (planned)','Transfer following dismissal'].map(x=>`<option${A.type===x?' selected':''}>${x}</option>`).join('')}</select></div>
+  <div class="row" style="margin-top:12px"><span class="av" id="pv" style="width:56px;height:56px">${A.photo?`<img alt="" src="${A.photo}">`:'<span class="sm">Photo</span>'}</span><label class="grow" style="margin:0"><span class="sm">Take photo</span><input id="ph" type="file" accept="image/*" capture="user"></label></div>
+  <div class="row" style="margin-top:10px"><label style="margin:0;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="low" style="width:20px;min-height:20px"${A.low?' checked':''}> Needs a lower bunk</label></div>
+  <div class="msg" id="aerr" style="display:none"></div>
+  <button class="pri" style="width:100%;margin-top:12px">Check identity</button></form>
+  <p class="sm mut" style="margin-top:12px">To see a returning person matched, try Darnell Price, born 4/12/1988, or Travis Boone, born 9/3/1992. For a returning graduate, try Calvin Reed, born 2/27/1985.</p>`}
+  if(st===2){const m=A.match;h+=`<h2>Identity check</h2>`;
+    if(m){const ex=m.exit;const ok=!ex.eligible||ex.eligible<=TODAY;
+      h+=`<div class="msg ${ok?'ok':'b'}"><b>Likely match found</b></div><div class="row">${av(m)}<div><b>${esc(fullName(m))}</b><div class="sm mut">${m.id} · last stay Memphis, ${fmt(m.entry)} to ${fmt(ex.date)}</div></div></div>
+      <div class="msg ${ok?'ok':'w'}">${ex.type==='Graduated'?'Graduated. Eligible for Recharge if approved.':ok?`${esc(ex.type)}. Eligible to return since ${fmt(ex.eligible)}.`:`Restricted until ${fmt(ex.eligible)} (${esc(ex.scope.toLowerCase())}). Admitting now needs an approver.`}</div>
+      ${ok?'':`<label for="ap">Approved by</label><select id="ap"><option value="">Choose approver</option><option>Executive director</option><option>David</option><option>Eric</option><option>Hershey</option></select>`}
+      <div class="msg" id="aerr" style="display:none"></div>
+      <div class="row" style="margin-top:12px"><button class="pri grow" id="same">Same person, reuse ${m.id}</button><button id="diff">Different person</button></div>`}
+    else h+=`<div class="msg ok"><b>No match found.</b> A new WCID will be issued: <b>${A.newId}</b> (provisional until the SSN is entered at the SNAP application).</div><button class="pri" style="width:100%" id="next2">Choose a bed</button>`;
+    h+=`<button style="width:100%;margin-top:8px" id="back">Back</button>`}
+  if(st===3){const beds=S.beds.filter(b=>b.active&&R(b.room).active&&R(b.room).loc==='Center'&&!occ(b.id)&&b.pos!=='Cot');
+    const ok=b=>!A.low||b.pos!=='Upper';
+    const rooms=[...new Set(beds.map(b=>b.room))];
+    rooms.sort((x,y)=>(R(y).type==='Bootcamp')-(R(x).type==='Bootcamp'));
+    h+=`<h2>Assign a bed</h2><p class="sm mut">Open beds at Memphis${A.low?', lower bunks and singles only':''}. The bootcamp room is listed first.</p>`;
+    rooms.forEach(rid=>{const bs=beds.filter(b=>b.room===rid&&ok(b));if(!bs.length)return;h+=`<div style="margin:10px 0 4px"><b>${esc(R(rid).name)}</b> <span class="sm mut">${R(rid).type}</span></div><div class="bedpick">${bs.map(b=>{const hd=holdOf(b.id);return `<button data-b="${b.id}" class="${A.bed===b.id?'on':''}">${esc(b.label)}<br><span class="sm mut">${b.pos}${hd?' · held':''}</span></button>`}).join('')}</div>`});
+    const cots=S.beds.filter(b=>b.pos==='Cot'&&b.active&&!occ(b.id));
+    if(cots.length)h+=`<div style="margin:10px 0 4px"><b>No bed available?</b></div><div class="bedpick"><button data-b="${cots[0].id}" class="${A.bed===cots[0].id?'on':''}">Cot, IOP room<br><span class="sm mut">temporary</span></button></div>`;
+    const hd=A.bed&&holdOf(A.bed);
+    h+=hd?`<div class="msg w">This bed is held for ${esc(hd.forName)} (requested by ${esc(hd.by)}). <label style="display:flex;gap:8px;align-items:center;color:inherit;margin-top:6px"><input type="checkbox" id="hc" style="width:20px;min-height:20px"> This is the person it was held for</label></div>`:'';
+    h+=`<div class="msg" id="aerr" style="display:none"></div><button class="pri" style="width:100%;margin-top:12px" id="fin">Complete arrival</button><button style="width:100%;margin-top:8px" id="back">Back</button>`}
+  if(st===4){const p=P(A.done);h+=`<h2>Arrival complete</h2><div class="row" style="margin:12px 0">${av(p,1)}<div><b style="font-size:18px">${esc(fullName(p))}</b><div>${p.id} <span class="pill g">${p.ident}</span></div><div class="sm mut">${esc(p.rank)} · ${esc(bedName(p.bed))}</div></div></div>
+    <div class="msg ok">Now on tonight's bed census and the bootcamp roster. The full profile is due by ${fmt(addD(TODAY,1))}.</div>
+    <button class="pri" style="width:100%;margin-bottom:8px" id="spk">Start intake packet</button><div class="row"><button class="grow" id="vp">Open profile</button><button id="again">Next arrival</button></div>`}
+  h+='</div></div>';V().innerHTML=h;
+  const err=t=>{const e=$('#aerr');e.className='msg b';e.textContent=t;e.style.display='block'};
+  if(st===1){$('#ph').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=120;const s=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,120,120);A.photo=c.toDataURL('image/jpeg',.7);$('#pv').innerHTML=`<img alt="" src="${A.photo}">`};img.src=URL.createObjectURL(f)};
+    $('#af').onsubmit=e=>{e.preventDefault();A.first=$('#fn').value.trim();A.last=$('#ln').value.trim();A.dob=$('#dob').value;A.entry=$('#ed').value||TODAY;A.type=$('#et').value;A.low=$('#low').checked;
+      if(!A.first||!A.last||!A.dob)return err('Enter a first name, last name, and date of birth.');
+      const L=s=>s.toLowerCase();A.match=Object.values(S.persons).find(p=>p.dob===A.dob&&(L(p.last)===L(A.last)||L(p.first)===L(A.first)))||null;
+      if(A.match&&A.match.active)return err(`${fullName(A.match)} is already in residence as ${A.match.id}.`);
+      if(!A.match){A.newId='WC'+(S.seq+1)+'-'+luhn(S.seq+1)}
+      A.step=2;arrival()}}
+  if(st===2){$('#back').onclick=()=>{A.step=1;arrival()};
+    if($('#next2'))$('#next2').onclick=()=>{A.reuse=null;A.step=3;arrival()};
+    if($('#same'))$('#same').onclick=()=>{const ex=A.match.exit;if(ex.eligible&&ex.eligible>TODAY&&!$('#ap').value)return err('Choose who approved admitting this person before the restriction ends.');A.approver=$('#ap')?$('#ap').value:'';A.reuse=A.match.id;A.step=3;arrival()};
+    if($('#diff'))$('#diff').onclick=()=>{A.match=null;A.newId='WC'+(S.seq+1)+'-'+luhn(S.seq+1);arrival()}}
+  if(st===3){$('#back').onclick=()=>{A.step=2;arrival()};V().querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{A.bed=b.dataset.b;arrival()});
+    $('#fin').onclick=()=>{if(!A.bed)return err('Choose a bed or a cot.');const hd=holdOf(A.bed);if(hd&&!$('#hc').checked)return err('Confirm this is the person the bed was held for, or choose another bed.');
+      let p;const rech=A.type==='Recharge'||(A.reuse&&P(A.reuse).exit.type==='Graduated');
+      if(A.reuse){p=P(A.reuse);Object.assign(p,{active:true,entry:A.entry,classDays:0,low:A.low,photo:A.photo||p.photo});p.exit=null}
+      else{S.seq++;p={pk:null,id:'WC'+S.seq+'-'+luhn(S.seq),first:A.first,last:A.last,dob:A.dob,entry:A.entry,photo:A.photo,low:A.low,codeRed:false,classDays:0,active:true,ident:'Provisional',sl:0,bed:null};S.persons[p.id]=p}
+      p.role=rech?'Recharge':'Resident';p.rank=rech?'Bootcamp':'PRE';if(!rech)p.sl=p.sl??0;p.bed=A.bed;p.pk={photo:{at:A.entry,by:'Bootcamp director'}};if(!p.photo)p.pk={};
+      if(hd){hd.beds=hd.beds.filter(x=>x!==A.bed);if(!hd.beds.length)S.holds=S.holds.filter(x=>x!==hd)}
+      addHist(p.id,`Arrived · ${A.reuse?'returning, same WCID':'new WCID issued'}${A.approver?' · approved by '+A.approver:''}`);addHist(p.id,`Bed assigned: ${bedName(A.bed)}`);
+      save();ui.arr={step:4,done:p.id};arrival()}}
+  if(st===4){$('#spk').onclick=()=>{ui.pkP=A.done;ui.pkMode='check';location.hash='#packet'};$('#vp').onclick=()=>{ui.prof=A.done;location.hash='#residents'};$('#again').onclick=()=>{ui.arr={step:1};arrival()}}
+}
+
+/* ---------- BED BOARD ---------- */
+function beds(){
+  const locs=['Center','Grad 1','Grad 2','Grad 3'];
+  const rooms=S.rooms.filter(r=>r.loc===ui.loc&&r.active);
+  const un=active().filter(p=>!p.bed);
+  const pendSet=new Set(ui.pend.flatMap(m=>[m.to,m.from].filter(Boolean)));
+  const selP=ui.sel&&P(ui.sel.id);
+  const bedBtn=b=>{const p=occ(b.id),hd=holdOf(b.id);
+    if(b.pos==='Cot'&&!p&&!(selP))return `<button class="bed open cot" data-bed="${b.id}"><span class="l">${esc(b.label)} · cot</span><br>Available if needed</button>`;
+    return `<button class="bed${p?'':' open'}${hd&&!p?' hold':''}${b.pos==='Cot'?' cot':''}${ui.sel&&ui.sel.from===b.id?' sel':''}${pendSet.has(b.id)?' pend':''}" data-bed="${b.id}"><span class="l">${esc(b.label)} · ${b.pos.toLowerCase()}</span><br>${p?`${esc(fullName(p))}${p.low?' <span title="Needs lower bunk">⤓</span>':''}${p.codeRed?' <span class="pill b" style="font-size:10px">Code Red</span>':''}<br><span class="sm mut">${esc(p.role==='Resident'?p.rank:p.role)}${p.sl!=null&&p.role==='Resident'?' · SL'+p.sl:''}</span>`:hd?'Held':'Open'}</button>`};
+  const roomHtml=r=>{const bs=S.beds.filter(b=>b.room===r.id&&b.active);const hd=S.holds.find(h=>h.beds.some(x=>bs.find(b=>b.id===x)));
+    const frames=[...new Set(bs.map(b=>b.frame))];
+    return `<div class="room${hd?' held':''}"><div class="rh"><b>${esc(r.name)}</b><span class="row" style="gap:4px"><span class="sm mut">${r.type}</span>${r.type!=='Overflow'?(hd?`<button data-rel="${hd.id}">Release</button>`:`<button data-hold="${r.id}">Hold</button>`):''}</span></div>
+    ${hd?`<p class="sm" style="color:var(--gold);margin:0 0 6px">Held for ${esc(hd.forName)} · ${esc(hd.by)} · until ${fmt(hd.until)}</p>`:''}
+    ${frames.map(f=>{const fb=bs.filter(b=>b.frame===f);return `<div class="frame"${fb.length===1?' style="border-style:solid;border-color:transparent;padding:0"':''}>${fb.map(bedBtn).join('')}</div>`}).join('')}</div>`};
+  const census=()=>{const rows=[];S.rooms.filter(r=>r.active).forEach(r=>S.beds.filter(b=>b.room===r.id&&b.active).forEach(b=>{const p=occ(b.id);if(b.pos==='Cot'&&!p)return;rows.push([r.loc,r.name,b.label,p?fullName(p):(holdOf(b.id)?'Held':'Open'),p?(p.role==='Resident'?p.rank:p.role):'',p&&p.sl!=null&&p.role==='Resident'?'SL'+p.sl:'',p&&p.codeRed?'Yes':''])}));return rows};
+  const cap=capacity(S),inC=active().filter(p=>p.bed&&R(B(p.bed).room).loc==='Center').length;
+  V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Bed Census</h2><span class="sm mut">${fmt(TODAY)} · ${inC} in house · capacity ${cap}</span><button id="cen">${ui.census?'Show rooms':'List view'}</button></div>
+  ${ui.census?`<div class="card"><div class="row" style="margin-bottom:8px"><b class="grow">Bed census, ${fmt(TODAY)}</b><button id="cp">Copy census</button></div><div class="scroll"><table><thead><tr><th>Location</th><th>Room</th><th>Bed</th><th>Name</th><th>Rank or role</th><th>SL</th><th>Code Red</th></tr></thead><tbody>${census().map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="sm mut" id="cpm"></p></div>`:`
+  <div class="locs">${locs.map(l=>`<button data-loc="${l}" class="${ui.loc===l?'on':''}">${l==='Center'?'Center':l.replace('Grad','Grad house')}</button>`).join('')}</div>
+  <div class="tray"><b class="sm">Unassigned</b>${un.length?un.map(p=>`<button data-un="${p.id}" class="${ui.sel&&ui.sel.id===p.id&&!ui.sel.from?'sel':''}">${esc(fullName(p))} · ${esc(p.rank)}</button>`).join(''):'<span class="sm mut">Nobody, every active person has a bed</span>'}</div>
+  <div id="hf"></div>
+  <div class="board">${rooms.map(roomHtml).join('')}</div>
+  <div class="bar"><span class="sm grow" id="st">${ui.sel?`Moving ${esc(fullName(selP))}: tap an empty bed, or another person to swap.`:'Tap a person, then an empty bed. Tap two people to swap them.'}</span>
+  ${ui.warn?`<input id="why" placeholder="Reason for upper bunk" style="max-width:260px" value="${esc(ui.warnReason)}">`:''}
+  ${ui.pend.length?`<button id="undo">Undo all</button>`:''}<button class="pri" id="sv">Save changes (${ui.pend.length})</button></div>`}`;
+  const st=(t,w)=>{const e=$('#st');if(e){e.textContent=t;e.style.color=w?'var(--warn)':''}};
+  $('#cen').onclick=()=>{ui.census=!ui.census;beds()};
+  if(ui.census){$('#cp').onclick=()=>{const txt=['Location\tRoom\tBed\tName\tRank or role\tSL\tCode Red',...census().map(r=>r.join('\t'))].join('\n');navigator.clipboard.writeText(txt).then(()=>$('#cpm').textContent='Copied. Paste into Excel or an email.',()=>$('#cpm').textContent='Copy was blocked here. Select the table and copy it instead.')};return}
+  V().querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{ui.loc=b.dataset.loc;beds()});
+  V().querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{ui.sel={id:b.dataset.un,from:null};beds()});
+  V().querySelectorAll('[data-bed]').forEach(el=>el.onclick=()=>{const bid=el.dataset.bed,p=occ(bid);
+    if(p){if(ui.sel&&ui.sel.from&&ui.sel.from!==bid){const a=P(ui.sel.id);a.bed=bid;p.bed=ui.sel.from;ui.pend.push({id:a.id,from:ui.sel.from,to:bid,swap:p.id});ui.sel=null;checkWarn();beds();st(`Swapped ${fullName(a)} and ${fullName(p)}. Save to keep it.`)}else{ui.sel={id:p.id,from:bid};beds()}return}
+    if(!ui.sel){st('Tap a person first.');return}
+    const a=P(ui.sel.id),b=B(bid);a.bed=bid;ui.pend.push({id:a.id,from:ui.sel.from,to:bid});ui.sel=null;checkWarn();beds();
+    if(ui.warn)st(`${fullName(a)} needs a lower bunk. Give a reason to save.`,1);else if(holdOf(bid))st(`That bed is held for ${holdOf(bid).forName}. Saving releases it.`,1);else st(`${fullName(a)} → ${b.label} (pending). Save to keep it.`)});
+  V().querySelectorAll('[data-hold]').forEach(b=>b.onclick=()=>{const r=R(b.dataset.hold);$('#hf').innerHTML=`<div class="card" style="margin-bottom:10px"><b>Hold ${esc(r.name)}</b><div class="grid2" style="margin-top:8px"><div><label for="hn">Held for</label><input id="hn" placeholder="Name or description"></div><div><label for="hb">Requested by</label><select id="hb"><option>David V.</option><option>Eric B.</option><option>Hershey B.</option><option>Executive director</option></select></div><div><label for="hu">Hold until</label><input id="hu" type="date" value="${addD(TODAY,2)}"></div><div style="display:flex;align-items:end;gap:8px"><button class="pri" id="hok">Hold open beds</button><button id="hx">Cancel</button></div></div><p class="sm mut" id="hm"></p></div>`;
+    $('#hx').onclick=()=>$('#hf').innerHTML='';$('#hok').onclick=()=>{const ids=S.beds.filter(x=>x.room===r.id&&x.active&&!occ(x.id)&&x.pos!=='Cot').map(x=>x.id);if(!ids.length){$('#hm').textContent='No open beds in this room to hold.';return}
+      S.holds.push({id:'h'+Date.now(),beds:ids,forName:$('#hn').value.trim()||'Expected arrival',by:$('#hb').value,until:$('#hu').value||addD(TODAY,2)});save();beds()}});
+  V().querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{S.holds=S.holds.filter(h=>h.id!==b.dataset.rel);save();beds()});
+  if($('#why'))$('#why').oninput=e=>ui.warnReason=e.target.value;
+  if($('#undo'))$('#undo').onclick=()=>{[...ui.pend].reverse().forEach(m=>{P(m.id).bed=m.from;if(m.swap)P(m.swap).bed=m.to});ui.pend=[];ui.warn=false;beds()};
+  $('#sv').onclick=()=>{if(!ui.pend.length){st('No changes to save.');return}if(ui.warn&&!ui.warnReason.trim()){st('Give a reason for the upper bunk first.',1);$('#why').focus();return}
+    ui.pend.forEach(m=>{const p=P(m.id);addHist(p.id,`Bed ${m.from?B(m.from).label:'none'} → ${B(m.to).label}${m.swap?' (swap)':''}${p.low&&B(m.to).pos==='Upper'?' · upper bunk override: '+ui.warnReason:''}`,'Assistant director');if(m.swap)addHist(m.swap,`Bed ${B(m.to).label} → ${B(m.from).label} (swap)`,'Assistant director');const hd=holdOf(m.to);if(hd){hd.beds=hd.beds.filter(x=>x!==m.to);if(!hd.beds.length)S.holds=S.holds.filter(x=>x!==hd)}});
+    const n=ui.pend.length;ui.pend=[];ui.warn=false;ui.warnReason='';save();beds();st(`${n} change${n>1?'s':''} saved and logged.`)};
+  function checkWarn(){ui.warn=ui.pend.some(m=>{const p=P(m.id);return p.low&&B(m.to).pos==='Upper'})}
+}
+
+/* ---------- RESIDENTS ---------- */
+function residents(){
+  if(ui.prof)return profile(P(ui.prof));
+  const list=active().filter(p=>!ui.q||(fullName(p)+' '+p.id).toLowerCase().includes(ui.q.toLowerCase())).sort((a,b)=>a.last.localeCompare(b.last));
+  V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Residents and staff</h2><input id="q" placeholder="Search name or WCID" style="max-width:280px" value="${esc(ui.q)}"></div>
+  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>WCID</th><th>Rank or role</th><th>Bed</th><th>Days</th></tr></thead><tbody>${list.map(p=>`<tr data-p="${p.id}" style="cursor:pointer"><td><span class="row" style="flex-wrap:nowrap">${av(p)}<b>${esc(fullName(p))}</b></span></td><td>${p.id}</td><td>${esc(p.role==='Resident'?p.rank:p.role)}</td><td>${p.bed?esc(R(B(p.bed).room).name+' · '+B(p.bed).label):'<span class="pill w">No bed</span>'}</td><td style="text-align:right">${daysBetween(p.entry,TODAY)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const q=$('#q');q.oninput=e=>{ui.q=e.target.value;const pos=q.selectionStart;residents();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)};
+  V().querySelectorAll('[data-p]').forEach(r=>r.onclick=()=>{ui.prof=r.dataset.p;residents()});
+}
+function profile(p){
+  const hist=S.hist.filter(h=>h.id===p.id).sort((a,b)=>b.d.localeCompare(a.d));
+  const att=S.att.filter(a=>a.id===p.id).length;
+  const isRes=p.role==='Resident';
+  V().innerHTML=`<button id="bk" style="margin-bottom:10px">← All residents</button>
+  <div class="two"><div><div class="card"><div class="row">${av(p,1)}<div class="grow"><h2>${esc(fullName(p))}</h2><div>${p.id} <span class="pill ${p.ident==='Provisional'?'g':''}">${p.ident}</span></div></div></div>
+  <table style="margin-top:12px"><tbody>
+  <tr><th>Role</th><td>${esc(p.role)}</td></tr><tr><th>Rank</th><td>${esc(p.rank)}${p.approved?` <span class="pill g">${p.approved} approved Monday</span>`:''}</td></tr>
+  ${isRes?`<tr><th>Spiritual level</th><td>SL${p.sl??0}</td></tr>`:''}
+  <tr><th>Bed</th><td>${esc(bedName(p.bed))} <a href="#beds" id="mb">Move</a></td></tr>
+  <tr><th>Entered</th><td>${fmt(p.entry)} · ${daysBetween(p.entry,TODAY)} days</td></tr>
+  ${p.rank==='Bootcamp'||p.rank==='PRE'?`<tr><th>Bootcamp class days</th><td><b>${p.classDays}</b> of ${p.role==='Recharge'?10:20}</td></tr>`:''}
+  <tr><th>Classes scanned</th><td>${att}</td></tr>${p.pk?`<tr><th>Intake packet</th><td>${pkCount(p)} of ${PK.length} <a href="#packet" id="opk">Open</a></td></tr>`:''}
+  <tr><th>Needs lower bunk</th><td><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="lw" style="width:20px;min-height:20px"${p.low?' checked':''}> ${p.low?'Yes':'No'}</label></td></tr>
+  </tbody></table></div>
+  ${isRes?`<div class="card" style="margin-top:12px"><h3>Change rank</h3><div class="grid2" style="margin-top:8px"><div><label for="nr">New rank</label><select id="nr">${RANKS.map(r=>`<option${r===(p.approved||RANKS[Math.min(rIdx(p.rank)+1,12)])?' selected':''}>${r}</option>`).join('')}</select></div><div><label for="ef">Effective</label><input id="ef" type="date" value="${TODAY}"></div></div><div id="gate"></div><div class="msg" id="rerr" style="display:none"></div><button class="pri" id="rs" style="margin-top:10px">Save rank change</button></div>
+  <div class="card" style="margin-top:12px"><h3>Spiritual evaluation</h3><p class="sm mut">Recorded by executive staff consensus, including outcomes of not yet.</p><div class="grid2"><div><label for="sv">Level evaluated</label><select id="sv">${[1,2,3].map(l=>`<option${l===(p.sl??0)+1?' selected':''}>SL${l}</option>`).join('')}</select></div><div><label for="so">Outcome</label><select id="so"><option>Not yet</option><option>Reached</option></select></div></div><button id="se" style="margin-top:10px">Record evaluation</button></div>`:''}
+  </div><div class="card"><h3>History</h3><p class="sm mut">Written automatically by every change. Nobody keeps this by hand.</p><div class="hist">${hist.map(h=>`<div><b>${fmt(h.d)}</b> · ${esc(h.t)} <span class="sm mut">· ${esc(h.by)}</span></div>`).join('')||'<p class="mut">No history yet.</p>'}</div></div></div>`;
+  $('#bk').onclick=()=>{ui.prof=null;residents()};
+  $('#mb').onclick=()=>{ui.sel=p.bed?{id:p.id,from:p.bed}:{id:p.id,from:null};ui.loc=p.bed?R(B(p.bed).room).loc:'Center';ui.census=false};
+  if($('#opk'))$('#opk').onclick=()=>{ui.pkP=p.id;ui.pkMode='check'};
+  $('#lw').onchange=e=>{p.low=e.target.checked;addHist(p.id,`Lower bunk need ${p.low?'added':'removed'}`);save();profile(p)};
+  if(!isRes)return;
+  const gate=()=>{const to=$('#nr').value,dir=rIdx(to)>rIdx(p.rank)?'up':rIdx(to)<rIdx(p.rank)?'down':'same';let need=0;Object.entries(GATE).forEach(([g,l])=>{if(rIdx(to)>=rIdx(g)&&rIdx(p.rank)<rIdx(g))need=Math.max(need,l)});
+    let h='';if(dir==='same')h='<div class="msg w">That is the current rank.</div>';
+    if(dir==='up'&&need>(p.sl??0))h=`<div class="msg w"><b>${to} requires SL${need}.</b> Current level is SL${p.sl??0}. You can continue with an override.</div><div class="grid2"><div><label for="ot">Override type</label><select id="ot"><option value="">Choose</option><option>Court-ordered</option><option>Executive decision</option><option>Other</option></select></div><div><label for="oa">Approved by</label><select id="oa"><option value="">Choose</option><option>Executive director</option><option>David</option><option>Hershey</option></select></div></div><label for="or" style="margin-top:8px">Reason</label><input id="or">`;
+    if(dir==='down')h=`<div class="msg w">Demotion. Record who decided and why. In phase 3 this links to the Help Up log.</div><div class="grid2"><div><label for="oa">Approved by</label><select id="oa"><option value="">Choose</option><option>Executive director</option><option>David</option><option>Hershey</option></select></div><div><label for="or">Reason</label><input id="or"></div></div>`;
+    $('#gate').innerHTML=h;return {to,dir,need}};
+  gate();$('#nr').onchange=gate;
+  $('#rs').onclick=()=>{const g=gate();const e=$('#rerr');const bad=t=>{e.className='msg b';e.textContent=t;e.style.display='block'};if(g.dir==='same')return bad('Choose a different rank.');
+    let note='';if(g.dir==='up'&&g.need>(p.sl??0)){const ot=$('#ot').value,oa=$('#oa').value,or=$('#or').value.trim();if(!ot||!oa||!or)return bad('An override needs a type, an approver, and a reason.');note=` · gate override (${ot}), approved by ${oa}: ${or}`}
+    if(g.dir==='down'){const oa=$('#oa').value,or=$('#or').value.trim();if(!oa||!or)return bad('A demotion needs an approver and a reason.');note=` · approved by ${oa}: ${or}`}
+    const from=p.rank;p.rank=g.to;if(p.approved===g.to)p.approved=null;addHist(p.id,`Rank ${from} → ${g.to} · ${g.dir}${note}`,'Program director');save();profile(p)};
+  $('#se').onclick=()=>{const l=+$('#sv').value.slice(2),o=$('#so').value;if(o==='Reached')p.sl=l;addHist(p.id,`Spiritual evaluation for SL${l}: ${o.toLowerCase()}`,'Executive staff consensus');save();profile(p)};
+}
+
+/* ---------- CLASS SCAN ---------- */
+const CLASSES=[{n:'8:00 am Proverbs',arp:'Recovery Skills',bill:true,aud:'Bootcamp'},{n:'9:00 am A&D',arp:'Relapse Prevention',bill:true,aud:'Bootcamp'},{n:'10:00 am A&D',arp:'Relapse Prevention',bill:true,aud:'Bootcamp'},{n:'11:00 am Bible Study',arp:'None',bill:false,aud:'Bootcamp'},{n:'5:30 pm Evening A&D',arp:'Relapse Prevention',bill:true,aud:'After bootcamp'}];
+const inAud=(p,c)=>c.aud==='Bootcamp'?(p.rank==='Bootcamp'||p.rank==='PRE'):!(p.rank==='Bootcamp'||p.rank==='PRE');
+function scan(){
+  if(ui.session==null)ui.session=0;const c=CLASSES[ui.session];const key=TODAY+'|'+c.n;
+  const here=S.att.filter(a=>a.k===key);const aud=active().filter(p=>inAud(p,c)&&p.role!=='Help Staff'&&p.role!=='Graduate');
+  const L=ui.last;
+  V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Class check-in</h2><select id="cs" style="max-width:280px">${CLASSES.map((x,i)=>`<option value="${i}"${i===ui.session?' selected':''}>${x.n}</option>`).join('')}</select></div>
+  <div class="two"><div><div class="card"><div class="row"><div class="grow"><b>${esc(c.n)}</b><div class="sm mut">${fmt(TODAY)} · ${c.aud} · ARP: ${c.arp}${c.bill?' <span class="pill">billable</span>':''}</div></div><div style="text-align:right"><b style="font:700 30px 'Inter Tight'">${here.length}</b><div class="sm mut">of ${aud.length} checked in</div></div></div>
+  <label class="pri" style="display:block;text-align:center;background:var(--evf);color:#fff;border-radius:10px;padding:16px;margin-top:12px;font-size:17px;cursor:pointer">Scan badge<input id="cam" type="file" accept="image/*" capture="environment" style="display:none"></label>
+  <form id="tf" class="row" style="margin-top:10px"><input id="tw" placeholder="Or type a WCID" class="grow"><button>Check in</button></form>
+  ${L?`<div style="margin-top:12px">${L.err?`<div class="msg b">${esc(L.err)}</div>`:`<div class="scanhit">${av(P(L.id),1)}<div><b style="font-size:20px">${esc(fullName(P(L.id)))}</b><div>${L.id} · ${esc(P(L.id).rank)}</div><div class="sm">${L.dup?'Already checked in at '+L.t:'Checked in at '+L.t}</div>${L.cd?`<div class="sm"><b>Bootcamp class day ${L.cd} counted</b></div>`:''}${L.w?`<div class="pill w" style="margin-top:4px">${esc(L.w)}</div>`:''}</div></div>`}</div>`:''}
+  <p class="sm mut" style="margin-top:12px">The leader compares the photo on screen with the person at the door, which closes the badge-sharing gap. Attendance goes straight into the record: no sign-in sheet to email and re-key.</p></div></div>
+  <div class="card"><h3>Demo: tap a badge</h3><p class="sm mut">Stands in for scanning when no printed badges are handy.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${aud.map(p=>`<button data-t="${p.id}" style="font-size:13px;min-height:36px${here.find(a=>a.id===p.id)?';background:var(--okbg)':''}">${esc(fullName(p))}</button>`).join('')}</div>
+  <h3 style="margin-top:14px">Checked in</h3><div class="hist">${here.slice().reverse().map(a=>`<div>${esc(a.t)} · ${esc(fullName(P(a.id)))} <span class="sm mut">${a.id}</span></div>`).join('')||'<p class="mut">Nobody yet.</p>'}</div></div></div>`;
+  $('#cs').onchange=e=>{ui.session=+e.target.value;ui.last=null;scan()};
+  const check=id=>{id=(id||'').trim().toUpperCase();const p=S.persons[id];
+    if(!p||!p.active){ui.last={err:`No active resident with WCID ${id||'(blank)'}.`};return scan()}
+    const ex=S.att.find(a=>a.k===key&&a.id===id);if(ex){ui.last={id,dup:1,t:ex.t};return scan()}
+    const t=nowT();S.att.push({k:key,id,t,d:TODAY});let cd=0;
+    if((p.rank==='Bootcamp')&&S.att.filter(a=>a.id===id&&a.d===TODAY).length===1){p.classDays++;cd=p.classDays;addHist(id,`Bootcamp class day ${cd} counted (${c.n})`,'Class leader scan')}
+    ui.last={id,t,cd,w:inAud(p,c)?'':`Not on this class's usual roster (${c.aud.toLowerCase()})`};save();scan()};
+  $('#tf').onsubmit=e=>{e.preventDefault();check($('#tw').value)};
+  V().querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>check(b.dataset.t));
+  $('#cam').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{
+    const tryDecode=w=>{const c2=document.createElement('canvas');const s=w/Math.max(img.width,img.height);c2.width=Math.round(img.width*s);c2.height=Math.round(img.height*s);const x=c2.getContext('2d');x.drawImage(img,0,0,c2.width,c2.height);const d=x.getImageData(0,0,c2.width,c2.height);return window.jsQR?jsQR(d.data,d.width,d.height):null};
+    const r=tryDecode(1000)||tryDecode(1600)||tryDecode(600);
+    if(r&&r.data)check(r.data);else{ui.last={err:window.jsQR?'No badge code found in that photo. Hold the badge flat and fill the frame, then try again.':'The scanner library did not load. Type the WCID instead.'};scan()}};img.src=URL.createObjectURL(f)};
+}
+
+/* ---------- BADGES ---------- */
+function badges(){
+  const list=active().filter(p=>p.role==='Resident'||p.role==='Recharge').sort((a,b)=>a.last.localeCompare(b.last));
+  const qr=t=>{if(!window.qrcode)return `<div class="sm" style="padding:30px 4px">${t}</div>`;const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:3,margin:2,scalable:true})};
+  V().innerHTML=`<div class="row noprint" style="margin-bottom:10px"><h2 class="grow">Class badges</h2><span class="sm mut">To print, open this page in its own browser tab and use the browser's Print command. Scan a printed badge from the Class scan tab.</span></div>
+  <div class="badges">${list.map(p=>`<div class="badge"><div class="qr">${qr(p.id)}</div><div><span class="bh">WARRIORS CENTER MEMPHIS</span><div class="row" style="gap:8px;flex-wrap:nowrap">${av(p)}<b>${esc(fullName(p))}</b></div><div class="sm" style="margin-top:4px">${p.id}</div></div></div>`).join('')}</div>`;
+}
+
+/* ---------- ROOM SETUP ---------- */
+function setup(){
+  const locs=['Center','Grad 1','Grad 2','Grad 3'];const rooms=S.rooms.filter(r=>r.loc===ui.setupLoc);
+  const cap=capacity(S);
+  V().innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Room setup</h2><span class="sm mut">Executive and assistant directors · changes are logged</span></div>
+  ${cap!==S.cap0?`<div class="msg w">Center capacity changed from ${S.cap0} to ${cap} beds. In the live system, Matthew gets a notice the same day so occupancy and cost per bed stay accurate.</div>`:''}
+  <div class="locs">${locs.map(l=>`<button data-l="${l}" class="${ui.setupLoc===l?'on':''}">${l==='Center'?'Center':l.replace('Grad','Grad house')}</button>`).join('')}<span class="grow"></span><button id="ar">Add room</button></div>
+  <div class="board">${rooms.map(r=>{const bs=S.beds.filter(b=>b.room===r.id);return `<div class="room" style="${r.active?'':'opacity:.55'}"><div class="rh"><input value="${esc(r.name)}" data-rn="${r.id}" style="font-weight:600;max-width:150px;min-height:34px;padding:4px 8px"><select data-rt="${r.id}" style="max-width:120px;min-height:34px;padding:4px;font-size:14px">${['Bootcamp','Standard','Staff','Overflow','Grad house'].map(t=>`<option${t===r.type?' selected':''}>${t}</option>`).join('')}</select></div>
+    ${bs.map(b=>`<div class="row" style="gap:6px;margin-bottom:5px;flex-wrap:nowrap;${b.active?'':'opacity:.5'}"><span class="sm" style="width:52px">${esc(b.label)}</span><select data-bp="${b.id}" style="min-height:34px;padding:4px;font-size:14px">${['Single','Upper','Lower','Cot'].map(x=>`<option${x===b.pos?' selected':''}>${x}</option>`).join('')}</select><button data-ba="${b.id}" style="min-height:34px;padding:2px 8px;font-size:12px">${b.active?'Turn off':'Turn on'}</button></div>`).join('')}
+    <div class="row" style="gap:6px;margin-top:8px"><button data-ab="${r.id}" style="min-height:34px;font-size:13px">+ Bunk set</button><button data-as="${r.id}" style="min-height:34px;font-size:13px">+ Single</button></div><p class="sm" data-m="${r.id}" style="color:var(--warn);margin:6px 0 0"></p></div>`}).join('')}</div>`;
+  V().querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ui.setupLoc=b.dataset.l;setup()});
+  const nextLabel=r=>{const n=S.beds.filter(b=>b.room===r.id).length+1;return (r.name.startsWith('Room ')?r.name.slice(5):r.name.split(' ').map(w=>w[0]).join(''))+'-'+n};
+  V().querySelectorAll('[data-rn]').forEach(i=>i.onchange=()=>{R(i.dataset.rn).name=i.value.trim()||'Room';save()});
+  V().querySelectorAll('[data-rt]').forEach(i=>i.onchange=()=>{R(i.dataset.rt).type=i.value;save()});
+  V().querySelectorAll('[data-bp]').forEach(i=>i.onchange=()=>{B(i.dataset.bp).pos=i.value;save();setup()});
+  V().querySelectorAll('[data-ba]').forEach(b=>b.onclick=()=>{const bd=B(b.dataset.ba);if(bd.active&&occ(bd.id)){V().querySelector(`[data-m="${bd.room}"]`).textContent=`${bd.label} is occupied by ${fullName(occ(bd.id))}. Move them first.`;return}bd.active=!bd.active;save();setup()});
+  V().querySelectorAll('[data-ab]').forEach(b=>b.onclick=()=>{const r=R(b.dataset.ab),f=r.id+'f'+Date.now();S.beds.push({id:r.id+'x'+Date.now(),room:r.id,label:nextLabel(r),pos:'Upper',frame:f,active:true});S.beds.push({id:r.id+'y'+Date.now(),room:r.id,label:nextLabel(r),pos:'Lower',frame:f,active:true});save();setup()});
+  V().querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>{const r=R(b.dataset.as);S.beds.push({id:r.id+'s'+Date.now(),room:r.id,label:nextLabel(r),pos:'Single',frame:r.id+'g'+Date.now(),active:true});save();setup()});
+  $('#ar').onclick=()=>{S.rooms.push({id:'r'+Date.now(),loc:ui.setupLoc,name:'New room',type:ui.setupLoc==='Center'?'Standard':'Grad house',active:true});save();setup()};
+}
+
+go();
+}
+</script>
+</body>
+</html>
