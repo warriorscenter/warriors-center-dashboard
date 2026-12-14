@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Warriors Center registry demo</title>
-<meta name="claude:search" content="An interactive demo of a residential program registry, with an executive view across five centers, event rosters, and sample reports. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, and check residents into classes by scanning badge QR codes. It looks like a working staff app with made-up residents.">
+<meta name="claude:search" content="An interactive demo of a residential program registry, with an executive view across five centers, event rosters, and sample reports. Staff record arrivals with an identity check, assign beds on a room-by-room bed census, maintain room and bunk setups, change ranks with history, complete an intake packet with fill-in forms and finger signatures on a tablet, check residents into classes by scanning badge QR codes, and track food stamp cases from application to renewal with reminders. It looks like a working staff app with made-up residents.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, capable staff tool; IDEA: the nightly bed census sheet made live;
@@ -50,7 +50,7 @@ main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 60px}
   <button id="reset" title="Restore the starting demo data">Reset demo</button>
 </div>
 <nav class="tabs" id="tabs">
-  <a href="#exec">Executive</a><a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#scan">Class scan</a><a href="#events">Events</a><a href="#reports">Reports</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
+  <a href="#exec">Executive</a><a href="#today">Today</a><a href="#arrival">Arrival</a><a href="#packet">Intake packet</a><a href="#beds">Bed Census</a><a href="#residents">Residents</a><a href="#fs">Food stamps</a><a href="#scan">Class scan</a><a href="#events">Events</a><a href="#reports">Reports</a><a href="#badges">Badges</a><a href="#setup">Room setup</a>
 </nav>
 <main>
 <p class="note">Demo with made-up residents. Room layout follows the Memphis bed census; bunk positions are examples.</p>
@@ -179,6 +179,7 @@ function seed(){
   const pre=people.filter(p=>p.rank==='PRE');seedPacket(pre[0],'full');seedPacket(pre[1],'some');
   const f1p=Object.values(S.persons).find(p=>p.first==='Darnell');if(f1p)f1p.ssn='900-55-1234';
   seedEvents(S);
+  seedFS(S);
   S.cap0=capacity(S);
   return S;
 }
@@ -350,15 +351,10 @@ function packet(){
       <div class="row" style="margin-top:10px"><button id="pc">Clear signature</button><button class="pri" id="ssv">Save and prepare email</button><button id="sx">Cancel</button></div>`;
       const pd=sigPad($('#pad'));$('#pc').onclick=pd.clear;$('#sx').onclick=()=>{ui.pkMode='check';packet()};
       $('#ssv').onclick=()=>{if(!pd.ink()){const e=$('#serr');e.className='msg b';e.textContent='The resident needs to sign the application first.';e.style.display='block';return}
-        p.pk.snap={at:TODAY,by:'Bootcamp director',sig:pd.url(),file:fname};addHist(p.id,`SNAP application completed and saved as ${fname}`);save();Sn.step=3;packet()};return}
+        p.pk.snap={at:TODAY,by:'Bootcamp director',sig:pd.url(),file:fname};addHist(p.id,`SNAP application completed and saved as ${fname}`);fsOnApp(p);save();Sn.step=3;packet()};return}
     const r=p.pk.snap||{};
     V().innerHTML=head+`<div class="card" style="max-width:760px"><div class="msg ok"><b>Saved.</b> Memphis\\Food Stamps\\Submitted Applications\\${esc(r.file||fname)}</div>
-      <h3 style="margin-top:12px">Email draft, ready for the director to review and send</h3>
-      <div style="border:1px solid var(--line);border-radius:10px;margin-top:8px;font-size:14px">
-      <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">To:</span> Shelby County DHS office (address on file)</div>
-      <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">Subject:</span> SNAP application: ${esc(fullName(p))}</div>
-      <div style="padding:12px">Good afternoon,<br><br>Attached is a SNAP application for ${esc(fullName(p))}, a resident of Warriors Center Memphis, 642 Semmes Street, Memphis, TN 38111. Please contact me with any questions or to schedule the interview.<br><br>Thank you,<br>Bootcamp Director, Warriors Center Memphis<div style="margin-top:10px"><span class="pill">PDF  ${esc(r.file||fname)}</span></div></div></div>
-      <p class="sm mut" style="margin-top:10px">In the live system Power Automate writes the PDF to the center's folder and opens this draft in Outlook. Nothing is sent until the director presses Send. The demo shows what would happen; it does not save files or send email.</p>
+      ${fsAppMsg(p)}
       <button class="pri" id="sdn" style="margin-top:6px">Back to checklist</button></div>`;
     $('#sdn').onclick=()=>{ui.pkMode='check';ui.snap=null;packet()};
   }
@@ -584,8 +580,303 @@ function events(){
   if($('#hsv'))$('#hsv').onclick=()=>{const la=+$('#la').value,lw=$('#lw').value.trim();if(la!==(S.leadAmt||20)&&!lw){const e=$('#herr');e.className='msg b';e.textContent='Changing the leader allowance needs a reason.';e.style.display='block';return}ev.leadAmt=la;ev.leadWhy=lw;const exm={};V().querySelectorAll('[data-x]').forEach(i=>{if(i.value.trim())exm[i.dataset.x]=i.value.trim()});ev.hours={start:$('#hs').value,end:$('#he').value,ex:exm};sel.forEach(p=>addHist(p.id,`Event worked: ${ev.name} (${ev.vendor})`,'Event leader'));save();events()};
 }
 
+/* ---------- FOOD STAMPS (made-up data) ---------- */
+const FS_REASONS=['Application denied','Declined to apply','Left before an application could be filed','Staff or graduate managing own benefits','Other'];
+const FS_NOTELIG=['Application denied','Staff or graduate managing own benefits'];
+const FS_INFO=['Proof of release from incarceration','Discharge from another treatment facility','Proof of residency','Identification','Other'];
+const FS_CFG0={warnH:18,dueH:24,intDays:10,awardDays:7,decDays:30,cardDays:10,osDays:7,renewDays:45,infoWarn:3};
+const FS_HR=36e5;
+const fsNow=()=>Date.now()+((S&&S.fs&&S.fs.off)||0);
+const fsDay=ms=>iso(new Date(ms));
+const fsToday=()=>fsDay(fsNow());
+const fsT=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()%12||12}:${pad(d.getMinutes())} ${d.getHours()<12?'am':'pm'}`};
+const fsAgo=d=>daysBetween(d,fsToday());
+const fsUntil=d=>daysBetween(fsToday(),d);
+const fsRep=()=>S.fs.away?'Eric Barnett':'Matthew Hutchinson';
+const fsYM=()=>fsToday().slice(0,7);
+const fsDOM=()=>+fsToday().slice(8);
+const fsMoney=n=>'$'+Math.round(n).toLocaleString('en-US');
+const fsOrd=n=>n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');
+const fsEnd=c=>(c.renew&&c.renew.newEnd)||(c.endConf&&c.endConf.date)||(c.award&&c.award.end)||null;
+function fsNew(pid,at){return {pid,arrivedAt:at,self:{rec:'Not asked',os:'',end:''},benefit:'Not yet applied',reason:'',note:'',readyAt:null,sentAt:null,sentBy:'',interview:null,award:null,endConf:null,card:{st:'No card yet',date:null},runs:{},holds:[],renew:null,exitDate:null,log:[]}}
+function fsLog(c,t,by,at){c.log.push({at:at||fsNow(),t,by:by||'Assistant director'})}
+
+function seedFS(S){
+  const now=Date.now(),T=TODAY,dom=+T.slice(8),ym=T.slice(0,7),H=FS_HR;
+  S.fs={off:0,away:false,cfg:Object.assign({},FS_CFG0),cases:{},sent:{},feed:[],primed:false,incStaff:false};
+  const bedOf=id=>S.beds.find(b=>b.id===id),roomOf=id=>S.rooms.find(r=>r.id===id);
+  const inC=p=>p.active&&p.bed&&roomOf(bedOf(p.bed).room).loc==='Center';
+  const at3=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd,15,10).getTime()};
+  const mk=(p,at)=>{const c=fsNew(p.id,at||at3(p.entry));S.fs.cases[p.id]=c;return c};
+  /* a brand-new arrival, so the 18- and 24-hour triggers can be shown live */
+  const openBed=S.beds.find(b=>b.label==='28-1');
+  S.seq++;const nid='WC'+S.seq+'-'+luhn(S.seq);const arrAt=now-15*H;
+  const np={id:nid,first:'Ronnie',last:'Pace',dob:'1991-06-18',entry:fsDay(arrAt),role:'Resident',rank:'PRE',sl:0,bed:openBed?openBed.id:null,low:false,codeRed:false,classDays:0,photo:null,active:true,ident:'Provisional',ready:false};
+  S.persons[nid]=np;S.hist.push({d:np.entry,id:nid,t:'Arrived · New entry',by:'Bootcamp director'});seedPacket(np,'some');
+  const cN=mk(np,arrAt);cN.self={rec:'Doesn’t know',os:'',end:''};fsLog(cN,'Arrived; 24-hour food stamp application clock started','System',arrAt);
+  const res=Object.values(S.persons).filter(p=>inC(p)&&(p.role==='Resident'||p.role==='Recharge')&&p.id!==nid);
+  const pre=res.filter(p=>p.rank==='PRE').sort((a,b)=>b.entry.localeCompare(a.entry));
+  const bcs=res.filter(p=>p.rank==='Bootcamp'&&p.role==='Resident').sort((a,b)=>b.entry.localeCompare(a.entry));
+  const rech=res.filter(p=>p.role==='Recharge');
+  const prog=res.filter(p=>p.role==='Resident'&&rIdx(p.rank)>=2);
+  const sent=(c,ms,by)=>{c.readyAt=ms-3*H;c.sentAt=ms;c.sentBy=by||'Matthew Hutchinson';c.benefit='Applied';fsLog(c,'Application completed and sent to the authorized representative','Bootcamp director',c.readyAt);fsLog(c,'Sent to Shelby County SNAP office',c.sentBy,ms)};
+  const intv=(c,d)=>{c.interview={date:d,outcome:'Completed'};fsLog(c,'Phone interview completed',c.sentBy,at3(d))};
+  let k=0;const AMTS=[292,292,292,268,292,241,292,292,199,292,292,230];
+  const receiving=(c,o)=>{o=o||{};const arr=fsDay(c.arrivedAt);const i=k++;const fund=o.fund||1+(i*7)%20;
+    sent(c,c.arrivedAt+20*H);const iv=addD(arr,5)<T?addD(arr,5):addD(T,-1);intv(c,iv);
+    const ad=o.award||(addD(arr,10)<T?addD(arr,10):T);const cont=!!o.cont;
+    c.award={date:ad,amt:o.amt||AMTS[i%AMTS.length],fund,end:cont?null:(o.end||addD(T,70+(i*37)%200)),cont};c.benefit='Receiving';
+    fsLog(c,`Award letter recorded: ${fsMoney(c.award.amt)} a month, funds on the ${fsOrd(fund)}, ${cont?'continuing case':'ends '+fmt(c.award.end)}`,'Assistant director',at3(ad));
+    if(cont&&o.conf!==false){c.endConf={date:o.confEnd||addD(T,60+(i*29)%200),by:'Assistant director',how:'Call to SNAP office'};fsLog(c,'End date confirmed by call to the SNAP office','Assistant director',at3(addD(ad,1)))}
+    if(o.card!==false){const cd=addD(ad,6)<T?addD(ad,6):T;c.card={st:'In drawer',date:cd};fsLog(c,'Card received and placed in the drawer','Assistant director',at3(cd))}
+    if(fund<dom&&!o.skipRun)c.runs[ym]={date:ym+'-'+pad(fund),amt:c.award.amt};
+    c.self.rec=cont?'Yes':'No';return c};
+  /* ready, waiting on the representative */
+  if(pre[0]){const c=mk(pre[0],now-20*H);pre[0].entry=fsDay(c.arrivedAt);S.hist.forEach(h=>{if(h.id===pre[0].id&&h.t.startsWith('Arrived'))h.d=pre[0].entry});c.readyAt=now-4*H;c.self.rec='No';
+    pre[0].pk.snap={at:fsDay(c.readyAt),by:'Bootcamp director',sig:null,file:`SNAP_${pre[0].last}_${pre[0].first}_${fsDay(c.readyAt)}.pdf`};
+    fsLog(c,'Arrived; 24-hour food stamp application clock started','System',c.arrivedAt);fsLog(c,'Application completed and sent to the authorized representative','Bootcamp director',c.readyAt)}
+  /* sent, interview pending */
+  if(pre[1]){const c=mk(pre[1]);sent(c,c.arrivedAt+19*H);c.self.rec='Yes'}
+  /* bootcamp cases, one per wrinkle */
+  const b=bcs;
+  if(b[0]){const c=mk(b[0]);sent(c,c.arrivedAt+18*H);intv(c,addD(b[0].entry,5));c.self.rec='No'}
+  if(b[1]){const c=mk(b[1]);sent(c,c.arrivedAt+21*H);intv(c,addD(b[1].entry,4));c.self={rec:'No',os:'',end:''};
+    c.holds.push({id:'h'+b[1].id,type:'os',state:'Mississippi',added:addD(b[1].entry,6),called:addD(b[1].entry,7),confirmed:null});fsLog(c,'Hold added: open SNAP case in Mississippi (raised by the state at the interview)','Matthew Hutchinson',at3(addD(b[1].entry,6)))}
+  if(b[2]){const c=mk(b[2]);sent(c,c.arrivedAt+16*H);intv(c,addD(b[2].entry,5));c.self.rec='No';
+    c.holds.push({id:'i'+b[2].id,type:'info',what:'Proof of release from incarceration',received:addD(T,-3),due:addD(T,4),sent:null,chaser:'Assistant director (requesting release papers from TDOC)'});fsLog(c,'State request for information logged: proof of release from incarceration, due '+fmt(addD(T,4)),'Assistant director',at3(addD(T,-3)))}
+  if(b[3]){const c=mk(b[3]);receiving(c,{award:addD(T,-11),card:false});c.self.rec='No'}
+  if(b[4]){const c=mk(b[4]);receiving(c,{award:addD(T,-6),cont:true,conf:false})}
+  b.slice(5).forEach(p=>receiving(mk(p)));
+  rech.forEach((p,i)=>{const c=mk(p);if(i===2){c.benefit='Not receiving';c.reason='Declined to apply';c.note='Has family support and asked not to apply';fsLog(c,'Marked not receiving: declined to apply','Assistant director')}else receiving(c,{cont:i%2===0})});
+  prog.forEach((p,i)=>{const c=mk(p);
+    if(i===1){c.benefit='Not receiving';c.reason='Application denied';c.note='Over the income limit from an outside job';fsLog(c,'Marked not receiving: application denied','Assistant director');return}
+    if(i===4){receiving(c);c.benefit='Not receiving';c.reason='Other';c.note='Benefits closed at recertification; reapplying';fsLog(c,'Marked not receiving: benefits closed at recertification','Assistant director');return}
+    const o={};if(i===0)o.end=addD(T,35);if(i===7)o.end=addD(T,52);if(i===2||i===9||i===13){o.fund=Math.max(1,Math.min(20,dom-2-i%3));o.skipRun=true}if(i%5===3)o.cont=true;receiving(c,o)});
+  Object.values(S.persons).filter(p=>inC(p)&&(p.role==='Help Staff'||p.role==='Graduate')).forEach(p=>{const c=mk(p);c.benefit='Not receiving';c.reason='Staff or graduate managing own benefits'});
+  const tb=Object.values(S.persons).find(p=>p.first==='Travis'&&p.last==='Boone'&&!p.active);
+  if(tb){const c=mk(tb,at3(tb.entry));receiving(c,{});c.exitDate=tb.exit.date;fsLog(c,'Departed; departure checklist opened','System',at3(tb.exit.date))}
+}
+
+function fsEnsure(){if(!S.fs)return;active().filter(p=>(p.role==='Resident'||p.role==='Recharge')&&p.bed&&R(B(p.bed).room).loc==='Center').forEach(p=>{if(!S.fs.cases[p.id]){const at=daysBetween(p.entry,TODAY)===0?fsNow():new Date(...p.entry.split('-').map((x,i)=>i===1?x-1:+x),15,10).getTime();const c=fsNew(p.id,at);fsLog(c,'Arrived; 24-hour food stamp application clock started','System',at);S.fs.cases[p.id]=c}})}
+function fsAlerts(c){const p=P(c.pid),a=[],cf=S.fs.cfg,now=fsNow(),dom=fsDOM();if(!p)return a;
+  if(c.exitDate){if(c.card.st==='In drawer'){const d=fsAgo(c.exitDate);a.push({code:'ret',lvl:d>5?'b':'w',t:d>5?`Card not returned ${d} days after departure (due within 5)`:`Card due back within 5 days of departure`,who:'Assistant director'})}return a}
+  if(!p.active)return a;
+  if(c.benefit==='Not receiving'){if(c.card.st==='In drawer')a.push({code:'mm2',lvl:'w',t:'Card in the drawer, but benefits are not active',who:'Assistant director'});return a}
+  if(!c.sentAt){const h=(now-c.arrivedAt)/FS_HR,due=c.arrivedAt+cf.dueH*FS_HR;
+    if(!c.readyAt){if(h>=cf.dueH)a.push({code:'app24',lvl:'b',t:`Application overdue, ${Math.floor(h-cf.dueH)} h past the 24-hour deadline`,who:'Bootcamp director, executive director, USA overdue list'});else if(h>=cf.warnH)a.push({code:'app18',lvl:'w',t:`Application due by ${fsT(due)}`,who:'Bootcamp director'})}
+    else{if(h>=cf.dueH)a.push({code:'rep24',lvl:'b',t:`Not yet sent to Shelby County, ${Math.floor(h-cf.dueH)} h past the deadline`,who:fsRep()+', USA overdue list'});else if(h>=cf.warnH)a.push({code:'rep18',lvl:'w',t:`Ready for Shelby County, due by ${fsT(due)}`,who:fsRep()})}}
+  else if(!c.award){const ds=fsAgo(fsDay(c.sentAt));
+    if(!c.interview&&ds>=cf.intDays)a.push({code:'int',lvl:'w',t:`No interview recorded ${ds} days after the application`,who:fsRep()});
+    if(c.interview&&!c.holds.some(h=>!h.closed)&&fsAgo(c.interview.date)>=cf.awardDays)a.push({code:'awd',lvl:'w',t:`No award letter recorded ${fsAgo(c.interview.date)} days after the interview`,who:'Assistant director'});
+    if(ds>=cf.decDays)a.push({code:'dec',lvl:'b',t:`No decision ${ds} days after the application (30-day standard)`,who:'Assistant director, executive director'})}
+  else{if(c.card.st==='No card yet'&&fsAgo(c.award.date)>=cf.cardDays)a.push({code:'card',lvl:'w',t:`Approved ${fsAgo(c.award.date)} days ago, no card yet: call the state`,who:'Assistant director'});
+    if(c.card.st==='Lost, replacement requested')a.push({code:'lost',lvl:'w',t:'Card lost, replacement requested',who:'Assistant director'});
+    if(c.award.cont&&!c.endConf)a.push({code:'end',lvl:'w',t:'Continuing case, end date unknown: call the SNAP office',who:'Assistant director'});
+    const e=fsEnd(c);if(e&&!c.renew){const u=fsUntil(e);if(u<=cf.renewDays)a.push({code:'ren',lvl:u<=14?'b':'w',t:u<0?`Benefits ended ${fmt(e)}`:`Renewal due: benefits end ${fmt(e)} (${u} days)`,who:'Assistant director'})}
+    if(c.benefit==='Receiving'&&c.card.st==='In drawer'&&c.award.fund<dom&&!c.runs[fsYM()])a.push({code:'run'+fsYM(),lvl:'w',t:`Card not run this month (funds on the ${fsOrd(c.award.fund)})`,who:'Assistant director'})}
+  c.holds.filter(h=>!h.closed).forEach(h=>{if(h.type==='os'){const d=fsAgo(h.added);if(d>=cf.osDays)a.push({code:'os'+h.id,lvl:'w',t:`Open case in ${h.state} not confirmed closed after ${d} days`,who:'Assistant director'})}
+    else if(!h.sent){const u=fsUntil(h.due);if(u<0)a.push({code:'inf'+h.id,lvl:'b',t:`State request overdue: ${h.what} was due ${fmt(h.due)}`,who:'Executive director, assistant director'});else if(u<=cf.infoWarn)a.push({code:'inf'+h.id+'w',lvl:'w',t:`State request due ${fmt(h.due)}: ${h.what}`,who:'Assistant director'})}});
+  return a}
+function fsSweep(){fsEnsure();const all=[],now=fsNow(),seen={};
+  Object.values(S.fs.cases).forEach(c=>fsAlerts(c).forEach(a=>{a.pid=c.pid;a.key=c.pid+'|'+a.code;all.push(a);seen[a.key]=1;
+    if(!S.fs.sent[a.key]){S.fs.sent[a.key]=now;if(S.fs.primed){S.fs.feed.unshift({at:now,lvl:a.lvl,to:a.who,t:fullName(P(c.pid))+': '+a.t});ui.fsNew=(ui.fsNew||0)+1}}}));
+  Object.keys(S.fs.sent).forEach(k=>{if(!seen[k])delete S.fs.sent[k]});S.fs.primed=true;save();return all}
+const fsActive=()=>Object.values(S.fs.cases).filter(c=>!c.exitDate&&P(c.pid)&&P(c.pid).active);
+function fsStage(c){const h=c.holds.filter(x=>!x.closed).length?` · <span class="pill g">On hold</span>`:'';
+  if(c.exitDate)return `Departed ${fmt(c.exitDate)}`+(c.card.st==='In drawer'?' · card to return':'');
+  if(c.benefit==='Not receiving')return 'Not receiving · '+esc(c.reason);
+  if(!c.readyAt&&!c.sentAt)return 'Application not started'+h;
+  if(!c.sentAt)return `With ${fsRep()} to send`+h;
+  if(!c.interview)return `Sent ${fsT(c.sentAt)} · interview pending`+h;
+  if(!c.award)return `Interview ${fmt(c.interview.date)} · award letter pending`+h;
+  return `Receiving ${fsMoney(c.award.amt)} · funds on the ${fsOrd(c.award.fund)}`+(c.award.cont&&!c.endConf?' · end date unknown':'')+h}
+const fsBenPill=c=>`<span class="pill ${c.benefit==='Receiving'?'':c.benefit==='Not receiving'?'b':'w'}">${esc(c.benefit==='Applied'?'Applied, waiting':c.benefit)}</span>`;
+const fsCardPill=c=>`<span class="pill ${c.card.st==='In drawer'?'':c.card.st==='No card yet'?'g':'w'}">${c.card.st==='In drawer'?'Card in drawer':esc(c.card.st)}</span>`;
+function fsTodayLine(){if(!S.fs)return'';const a=fsSweep().filter(x=>P(x.pid)&&(P(x.pid).active||x.code==='ret'));if(!a.length)return'';const red=a.filter(x=>x.lvl==='b').length;
+  return `<div class="li"><span class="pill ${red?'b':'w'}">Food stamps</span><span class="grow">${a.length} item${a.length>1?'s':''} need action${red?`, ${red} overdue`:''}</span><a href="#fs" data-fsoversight>Open</a></div>`}
+function fsProfileCell(p){if(!S.fs)return'';fsEnsure();const c=S.fs.cases[p.id];if(!c)return '<span class="mut">No food stamp case</span>';return `${fsBenPill(c)} ${fsCardPill(c)} <a href="#fs" data-fsopen="${p.id}">Open case</a>`}
+function fsOnApp(p){if(!S.fs)return;fsEnsure();const c=S.fs.cases[p.id];if(c&&!c.readyAt&&!c.sentAt){c.readyAt=fsNow();fsLog(c,'Application completed and sent to the authorized representative','Bootcamp director')}}
+function fsAppMsg(p){const c=S.fs&&S.fs.cases[p.id];if(!c)return'';const due=c.arrivedAt+S.fs.cfg.dueH*FS_HR;return `<div class="msg ok" style="margin-top:10px"><b>Sent to the authorized representative.</b> Memphis applications go to Shelby County through ${fsRep()}, who reviews the cover letter and email and sends them. The 24-hour clock started at arrival (${fsT(c.arrivedAt)}) and runs until ${fsT(due)}.</div><p class="sm"><a href="#fs" data-fsrep>Open the representative queue</a></p>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-fsopen],[data-fsrep],[data-fsoversight]');if(!t)return;ui.fsTab=t.hasAttribute('data-fsrep')?'rep':t.hasAttribute('data-fsoversight')?'over':'cases';ui.fsCase=t.dataset.fsopen||null;if(location.hash==='#fs'){e.preventDefault();fs()}});
+
+/* ---------- FOOD STAMPS SCREEN ---------- */
+function fs(){
+  if(!S.fs){V().innerHTML='<div class="card"><p>Press Reset demo to load the food stamp sample data.</p></div>';return}
+  if(!ui.fsTab)ui.fsTab=isExec()?'report':'card';
+  const all=fsSweep();const nw=ui.fsNew||0;ui.fsNew=0;
+  const tabs=[['card','Card work','Assistant director'],['cases','Cases','Everyone'],['rep','Representative',fsRep().split(' ')[0]],['over','Oversight','Executive director'],['report','Monthly report','David']];
+  const head=`<div class="row" style="margin-bottom:10px"><h2 class="grow">Food stamps</h2><span class="sm mut">Memphis live demo data${isExec()?'; other centers made up':''}</span></div>
+  <div class="card noprint" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-color:var(--gold)"><span class="pill g">Demo clock</span><b>${fsT(fsNow())}</b><span class="grow sm mut">Move time forward to watch the reminders fire.</span><button data-clk="1">+1 hour</button><button data-clk="6">+6 hours</button><button data-clk="24">+1 day</button>${S.fs.off?'<button data-clk="0">Back to now</button>':''}</div>
+  ${nw?`<div class="msg w noprint"><b>${nw} new alert${nw>1?'s':''} sent by text and email.</b> ${S.fs.feed.slice(0,nw).map(f=>esc(f.t)+' <span class="sm">(to '+esc(f.to)+')</span>').join('<br>')}</div>`:''}
+  <div class="locs noprint">${tabs.map(([k,l,w])=>`<button data-fst="${k}" class="${ui.fsTab===k?'on':''}">${l} <span class="sm" style="opacity:.75">· ${w}</span></button>`).join('')}</div>`;
+  const body={card:fsCardWork,cases:fsCases,rep:fsRepView,over:fsOversight,report:fsReport}[ui.fsTab](all);
+  V().innerHTML=head+body;
+  V().querySelectorAll('[data-clk]').forEach(b=>b.onclick=()=>{const h=+b.dataset.clk;S.fs.off=h?S.fs.off+h*FS_HR:0;save();fs()});
+  V().querySelectorAll('[data-fst]').forEach(b=>b.onclick=()=>{ui.fsTab=b.dataset.fst;ui.fsCase=null;ui.fsPrev=null;fs()});
+  V().querySelectorAll('[data-fc]').forEach(b=>b.onclick=()=>{ui.fsTab='cases';ui.fsCase=b.dataset.fc;fs()});
+  fsWire();
+}
+const fsName=pid=>esc(fullName(P(pid)));
+const fsAlertPills=(all,pid)=>all.filter(a=>a.pid===pid).map(a=>`<span class="pill ${a.lvl}" title="${esc('To: '+a.who)}">${esc(a.t)}</span>`).join(' ');
+
+function fsCardWork(all){const ym=fsYM(),dom=fsDOM(),T=fsToday();
+  const rec=fsActive().filter(c=>c.benefit==='Receiving'&&c.card.st==='In drawer'&&c.award);
+  const runRow=c=>`<div class="li">${av(P(c.pid))}<span class="grow"><b>${fsName(c.pid)}</b><div class="sm mut">Funds on the ${fsOrd(c.award.fund)} · award ${fsMoney(c.award.amt)}</div></span><input data-amt="${c.pid}" value="${c.award.amt}" inputmode="decimal" style="width:90px" aria-label="Amount run"><button class="pri" data-run="${c.pid}">Mark run</button></div>`;
+  const todayL=rec.filter(c=>c.award.fund===dom&&!c.runs[ym]),late=rec.filter(c=>c.award.fund<dom&&!c.runs[ym]);
+  const next=[];for(let i=1;i<=7;i++){const d=addD(T,i);rec.filter(c=>c.award.fund===+d.slice(8)&&!c.runs[d.slice(0,7)]).forEach(c=>next.push({c,d}))}
+  const ren=fsActive().filter(c=>{const e=fsEnd(c);return e&&!c.renew&&fsUntil(e)<=30});
+  const out=Object.values(S.fs.cases).filter(c=>c.exitDate&&c.card.st==='In drawer');
+  const nocard=fsActive().filter(c=>c.award&&c.card.st!=='In drawer'&&c.benefit==='Receiving');
+  const tot=Object.values(S.fs.cases).reduce((a,c)=>a+(c.runs[ym]?c.runs[ym].amt:0),0);
+  return `<div class="tiles"><div class="tile"><b>${todayL.length}</b>to run today</div><div class="tile"><b>${late.length}</b>funding day passed, not run</div><div class="tile"><b>${next.length}</b>funding in the next 7 days</div><div class="tile"><b>${fsMoney(tot)}</b>run so far this month</div></div>
+  <div class="two"><div><div class="card"><h3>Run today</h3><p class="sm mut">Scan each card at the POS machine, then mark it run. Edit the amount if it differs.</p>${todayL.map(runRow).join('')||'<p class="mut">No cards fund today.</p>'}</div>
+  <div class="card" style="margin-top:12px;${late.length?'border-color:var(--bad)':''}"><h3>Funding day passed, not run this month</h3><p class="sm mut">Benefits sitting unused. These also go to your daily digest and the USA overdue list.</p>${late.map(runRow).join('')||'<p class="mut">Every card that has funded this month has been run.</p>'}</div></div>
+  <div><div class="card"><h3>Funding in the next 7 days</h3>${next.map(({c,d})=>`<div class="li"><span class="grow"><b>${fsName(c.pid)}</b></span><span class="sm mut">${fmt(d)}</span><span>${fsMoney(c.award.amt)}</span></div>`).join('')||'<p class="mut">None this week.</p>'}${next.length?`<p class="sm" style="margin-top:8px"><b>Expected this week: ${fsMoney(next.reduce((a,x)=>a+x.c.award.amt,0))}</b></p>`:''}</div>
+  <div class="card" style="margin-top:12px"><h3>Renewals due in the next 30 days</h3>${ren.map(c=>`<div class="li"><span class="grow"><b>${fsName(c.pid)}</b><div class="sm mut">Benefits end ${fmt(fsEnd(c))}</div></span><button data-fc="${c.pid}">Open case</button></div>`).join('')||'<p class="mut">None.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Approved, card not in the drawer</h3>${nocard.map(c=>`<div class="li"><span class="grow"><b>${fsName(c.pid)}</b><div class="sm mut">${esc(c.card.st)} · approved ${fmt(c.award.date)}</div></span><button data-fc="${c.pid}">Open case</button></div>`).join('')||'<p class="mut">None.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Cards to return after departure</h3><p class="sm mut">Due within 5 days of departure.</p>${out.map(c=>`<div class="li"><span class="grow"><b>${fsName(c.pid)}</b><div class="sm mut">Departed ${fmt(c.exitDate)} · ${fsAgo(c.exitDate)} days ago</div></span><button data-ret="${c.pid}">Mark returned</button></div>`).join('')||'<p class="mut">None.</p>'}</div></div></div>`}
+
+function fsCases(all){
+  if(ui.fsCase&&S.fs.cases[ui.fsCase])return fsCaseView(S.fs.cases[ui.fsCase],all);
+  const f=ui.fsF||'act';const has=pid=>all.some(a=>a.pid===pid);
+  const list=Object.values(S.fs.cases).filter(c=>P(c.pid)&&(P(c.pid).active||c.exitDate)).filter(c=>f==='all'||(f==='act'&&has(c.pid))||(f==='apps'&&!c.award&&c.benefit!=='Not receiving'&&!c.exitDate)||(f==='holds'&&c.holds.some(h=>!h.closed))||(f==='not'&&c.benefit==='Not receiving')||(f==='rec'&&c.benefit==='Receiving'&&!c.exitDate))
+    .sort((a,b)=>(has(b.pid)-has(a.pid))||P(a.pid).last.localeCompare(P(b.pid).last));
+  const chips=[['act','Needs action'],['apps','Applications in progress'],['holds','On hold'],['rec','Receiving'],['not','Not receiving'],['all','All']];
+  return `<div class="locs">${chips.map(([k,l])=>`<button data-ff="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
+  <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Benefits</th><th>Card</th><th>Where it stands</th><th>Alerts</th></tr></thead><tbody>
+  ${list.map(c=>`<tr data-fc="${c.pid}" style="cursor:pointer"><td><span class="row" style="flex-wrap:nowrap">${av(P(c.pid))}<b>${fsName(c.pid)}</b></span></td><td>${fsBenPill(c)}</td><td>${fsCardPill(c)}</td><td class="sm">${fsStage(c)}</td><td class="sm">${fsAlertPills(all,c.pid)}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">Nothing here.</td></tr>'}</tbody></table></div></div>
+  <details class="card noprint" style="margin-top:12px"><summary><b>Reminder settings</b> <span class="sm mut">(editable, so policy changes never need a rebuild)</span></summary><div class="grid2" style="margin-top:10px">
+  ${[['warnH','Application warning (hours after arrival)'],['dueH','Application deadline (hours)'],['intDays','Interview reminder (days after sending)'],['awardDays','Award letter reminder (days after interview)'],['cardDays','Card reminder (days after award letter)'],['osDays','Other-state case reminder (days)'],['renewDays','Renewal reminder (days before end date)'],['infoWarn','State request reminder (days before due)']].map(([k,l])=>`<div><label for="cf_${k}">${l}</label><input id="cf_${k}" data-cf="${k}" type="number" value="${S.fs.cfg[k]}"></div>`).join('')}</div></details>`}
+
+function fsCaseView(c,all){const p=P(c.pid),mem=true,T=fsToday();
+  const step=(l,d,done,cur)=>`<div class="li"><span class="av" style="width:28px;height:28px;font-size:13px;${done?'background:var(--evf);color:#fff':cur?'background:var(--goldbg);color:var(--gold);outline:2px solid var(--gold)':'background:var(--line);color:var(--mut)'}">${done?'✓':''}</span><span class="grow"><b>${l}</b>${d?`<div class="sm mut">${d}</div>`:''}</span></div>`;
+  const e=fsEnd(c);
+  const steps=[['Arrived',fsT(c.arrivedAt),true],['Application ready',c.readyAt?fsT(c.readyAt)+' · Bootcamp director':'',!!c.readyAt||!!c.sentAt],['Sent to Shelby County',c.sentAt?fsT(c.sentAt)+' · '+esc(c.sentBy):'',!!c.sentAt],['Phone interview',c.interview?fmt(c.interview.date)+' · '+esc(c.interview.outcome):'',!!c.interview&&c.interview.outcome==='Completed'],
+    ['Award letter',c.award?`${fmt(c.award.date)} · ${fsMoney(c.award.amt)} a month · funds on the ${fsOrd(c.award.fund)} · ${c.award.cont?'continuing case':'new case, ends '+fmt(c.award.end)}`:'',!!c.award]];
+  if(c.award&&c.award.cont)steps.push(['End date confirmed',c.endConf?`${fmt(c.endConf.date)} · ${esc(c.endConf.how)} · ${esc(c.endConf.by)}`:'Not yet: a date from the resident does not count',!!c.endConf]);
+  steps.push(['Card in the drawer',c.card.st==='In drawer'?fmt(c.card.date):c.card.st,c.card.st==='In drawer'],['Renewal',c.renew?`Submitted ${fmt(c.renew.sub)} · new end ${fmt(c.renew.newEnd)}`:e?'Benefits end '+fmt(e):'',!!c.renew]);
+  const ci=steps.findIndex(s=>!s[2]);
+  let act='';
+  if(c.exitDate)act=`<p>Departed ${fmt(c.exitDate)}. ${c.card.st==='In drawer'?'The card must be returned within 5 days.':'Card returned.'}</p>${c.card.st==='In drawer'?`<button class="pri" data-ret="${c.pid}">Mark card returned</button>`:''}`;
+  else if(c.benefit==='Not receiving')act=`<p>Not receiving: <b>${esc(c.reason)}</b>${c.note?' · '+esc(c.note):''}</p><button data-reopen>Reopen the case</button>`;
+  else if(!c.readyAt&&!c.sentAt)act=`<p>The application is due by <b>${fsT(c.arrivedAt+S.fs.cfg.dueH*FS_HR)}</b>.</p>${p.pk?`<a href="#packet" data-pkl2="${p.id}"><button class="pri">Fill SNAP application in the intake packet</button></a>`:`<button class="pri" data-ready>Mark application ready</button>`}`;
+  else if(!c.sentAt)act=`<p>Waiting on ${fsRep()} to send it to Shelby County, due by <b>${fsT(c.arrivedAt+S.fs.cfg.dueH*FS_HR)}</b>.</p><button data-gorep>Open the representative queue</button>`;
+  else if(!c.interview||c.interview.outcome!=='Completed')act=`<h4 style="margin:0 0 6px">Record the phone interview</h4><div class="grid2"><div><label for="iv_d">Date</label><input type="date" id="iv_d" value="${T}"></div><div><label for="iv_o">Outcome</label><select id="iv_o"><option>Completed</option><option>Missed, rescheduled</option></select></div></div><button class="pri" data-iv style="margin-top:10px">Save interview</button>`;
+  else if(!c.award&&c.holds.some(h=>!h.closed))act=`<div class="msg w"><b>On hold.</b> The state will not approve benefits until the hold${c.holds.filter(h=>!h.closed).length>1?'s are':' is'} cleared. Close ${c.holds.filter(h=>!h.closed).length>1?'them':'it'} on the right, and the award letter step opens.</div>`;
+  else if(!c.award)act=`<h4 style="margin:0 0 6px">Record the award letter</h4><p class="sm mut">Required. Every field comes from the letter itself.</p><div class="grid2"><div><label for="aw_d">Letter date</label><input type="date" id="aw_d" value="${T}"></div><div><label for="aw_a">Monthly benefit ($)</label><input id="aw_a" inputmode="decimal" placeholder="292"></div><div><label for="aw_f">Funding day of the month</label><input id="aw_f" type="number" min="1" max="31"></div><div><label for="aw_t">The letter shows</label><select id="aw_t"><option value="">Choose</option><option value="new">An end date (new case)</option><option value="cont">Benefits will continue (no end date)</option></select></div><div id="aw_ew"><label for="aw_e">Benefit end date</label><input type="date" id="aw_e"></div></div><button class="pri" data-aw style="margin-top:10px">Save award letter</button>`;
+  else if(c.award.cont&&!c.endConf)act=`<h4 style="margin:0 0 6px">Confirm the end date</h4><div class="msg w">The award letter says benefits will continue but gives no end date. Call the SNAP office. A date the resident gives does not close this item.</div><div class="grid2"><div><label for="ec_d">End date from the SNAP office</label><input type="date" id="ec_d"></div><div><label for="ec_b">Who called</label><select id="ec_b"><option>Assistant director</option><option>Executive director</option><option>Matthew Hutchinson</option></select></div></div><button class="pri" data-ec2 style="margin-top:10px">Save end date</button>`;
+  else if(e&&!c.renew&&fsUntil(e)<=S.fs.cfg.renewDays)act=`<h4 style="margin:0 0 6px">Renewal</h4><p>Benefits end <b>${fmt(e)}</b>.</p><div class="grid2"><div><label for="rn_s">Renewal submitted</label><input type="date" id="rn_s" value="${T}"></div><div><label for="rn_e">New end date</label><input type="date" id="rn_e"></div></div><button class="pri" data-rn style="margin-top:10px">Save renewal</button>`;
+  else act=`<p>Receiving ${fsMoney(c.award.amt)} a month. Nothing is due right now.</p>`;
+  const cardSel=c.award&&!c.exitDate?`<div class="row" style="margin-top:12px"><label for="cs" style="margin:0">Card status</label><select id="cs" style="width:auto">${['No card yet','In drawer','Lost, replacement requested','Returned at departure'].map(s=>`<option${s===c.card.st?' selected':''}>${s}</option>`).join('')}</select><button data-cs>Save</button></div>`:'';
+  const holds=c.holds.map(h=>`<div class="li"><span class="pill ${h.closed?'':'g'}">${h.closed?'Closed':'Hold'}</span><span class="grow">${h.type==='os'?`<b>Open SNAP case in ${esc(h.state)}</b><div class="sm mut">Added ${fmt(h.added)} · resident called to cancel ${h.called?fmt(h.called):'(not yet)'}${h.confirmed?' · confirmed closed '+fmt(h.confirmed):''}</div>`:`<b>State request: ${esc(h.what)}</b><div class="sm mut">Received ${fmt(h.received)} · due ${fmt(h.due)}${h.sent?' · response sent '+fmt(h.sent):''}${h.chaser?' · '+esc(h.chaser):''}</div>`}</span>${h.closed?'':h.type==='os'?`<button data-hc="${h.id}">Confirm closed</button>`:`<button data-res="${h.id}">Residency letter</button><button data-hs="${h.id}">Response sent</button>`}</div>`).join('');
+  return `<button data-fsback style="margin-bottom:10px">← All cases</button>
+  <div class="two"><div><div class="card"><div class="row">${av(p,1)}<div class="grow"><h2>${esc(fullName(p))}</h2><div>${p.id} · Memphis</div><div style="margin-top:4px">${fsBenPill(c)} ${fsCardPill(c)}</div></div></div>${fsAlertPills(all,c.pid)?`<div style="margin-top:10px">${fsAlertPills(all,c.pid)}</div>`:''}</div>
+  <div class="card" style="margin-top:12px"><h3>Next step</h3><div class="msg b" id="fsErr" style="display:none"></div>${act}${cardSel}</div>
+  <div class="card" style="margin-top:12px"><h3>Case timeline</h3>${steps.map((s,i)=>step(s[0],s[1],s[2],i===ci)).join('')}</div></div>
+  <div><div class="card"><h3>Holds</h3><p class="sm mut">Each hold has a due date and keeps the case from moving until it is closed.</p>${holds||'<p class="mut">No holds.</p>'}
+  ${c.exitDate||c.benefit==='Not receiving'?'':`<details style="margin-top:10px"><summary>Add a hold</summary><div class="grid2" style="margin-top:8px"><div><label for="ho_t">Type</label><select id="ho_t"><option value="os">Open case in another state</option><option value="info">State request for information</option></select></div><div><label for="ho_s">State, or what is requested</label><select id="ho_s">${['Mississippi','Arkansas','Alabama','Kentucky','Other state'].map(x=>`<option>${x}</option>`).join('')}${FS_INFO.map(x=>`<option>${x}</option>`).join('')}</select></div><div><label for="ho_d">Response due (state requests)</label><input type="date" id="ho_d" value="${addD(T,10)}"></div></div><button data-ho style="margin-top:8px">Add hold</button></details>`}</div>
+  <div class="card" style="margin-top:12px"><h3>Self-reported at intake <span class="pill w">Unverified</span></h3><p class="sm mut">Guides staff only. It never sets a status or closes an item.</p><table><tbody><tr><th>Receiving SNAP now</th><td>${esc(c.self.rec)}</td></tr><tr><th>Open case in another state</th><td>${esc(c.self.os||'Not mentioned')}</td></tr><tr><th>End date they gave</th><td>${esc(c.self.end||'None')}</td></tr></tbody></table></div>
+  ${c.exitDate||c.benefit==='Not receiving'?'':`<details class="card" style="margin-top:12px"><summary><b>Mark not receiving</b></summary><div class="grid2" style="margin-top:8px"><div><label for="nr_r">Reason</label><select id="nr_r"><option value="">Choose</option>${FS_REASONS.map(r=>`<option>${r}</option>`).join('')}</select></div><div><label for="nr_n">Note (required for Other)</label><input id="nr_n"></div></div><button data-nr style="margin-top:8px">Save</button></details>`}
+  <div class="card" style="margin-top:12px"><h3>History</h3><div class="hist">${c.log.slice().sort((a,b)=>b.at-a.at).map(l=>`<div><b>${fsT(l.at)}</b> · ${esc(l.t)} <span class="sm mut">· ${esc(l.by)}</span></div>`).join('')}</div></div></div></div>
+  <div id="fsLetter"></div>`}
+
+function fsRepView(all){const q=fsActive().filter(c=>c.readyAt&&!c.sentAt).sort((a,b)=>a.arrivedAt-b.arrivedAt);
+  const iv=fsActive().filter(c=>c.sentAt&&(!c.interview||c.interview.outcome!=='Completed'));
+  const rec=fsActive().filter(c=>c.sentAt&&fsNow()-c.sentAt<7*24*FS_HR).sort((a,b)=>b.sentAt-a.sentAt);
+  const pv=ui.fsPrev&&S.fs.cases[ui.fsPrev];
+  const row=c=>{const due=c.arrivedAt+S.fs.cfg.dueH*FS_HR,left=(due-fsNow())/FS_HR;return `<div class="li">${av(P(c.pid))}<span class="grow"><b>${fsName(c.pid)}</b><div class="sm mut">Arrived ${fsT(c.arrivedAt)} · ready ${fsT(c.readyAt)}</div></span><span class="pill ${left<0?'b':left<6?'w':''}">${left<0?Math.floor(-left)+' h overdue':'due in '+Math.floor(left)+' h'}</span><button data-prev="${c.pid}">Review</button><button class="pri" data-send="${c.pid}">Send</button></div>`};
+  return `<div class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><h3>Authorized representative for Memphis: ${fsRep()}</h3><p class="sm mut" style="margin:4px 0 0">Shelby County works with one designated contact. Applications and phone interviews run through the representative.</p></div><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="away" style="width:20px;min-height:20px"${S.fs.away?' checked':''}> Matthew is away (route to Eric)</label></div></div>
+  <div class="two"><div><div class="card"><h3>Ready to send (${q.length})</h3><p class="sm mut">The center finished these applications. Each one already has its cover letter and email.</p>${q.map(row).join('')||'<p class="mut">Nothing waiting.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Interviews to complete (${iv.length})</h3><p class="sm mut">Tennessee calls to confirm the resident is still here, usually within a week.</p>${iv.map(c=>`<div class="li"><span class="grow"><b>${fsName(c.pid)}</b><div class="sm mut">Sent ${fsT(c.sentAt)} · ${fsAgo(fsDay(c.sentAt))} days ago</div></span>${fsAlertPills(all,c.pid)}<button data-ivq="${c.pid}">Interview done</button></div>`).join('')||'<p class="mut">None pending.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Sent in the last 7 days</h3>${rec.map(c=>`<div class="li"><span class="grow">${fsName(c.pid)}</span><span class="sm mut">${fsT(c.sentAt)} · ${esc(c.sentBy)}</span></div>`).join('')||'<p class="mut">None.</p>'}</div></div>
+  <div>${pv?fsPreview(pv):'<div class="card"><h3>Cover letter and email</h3><p class="mut">Choose Review on an application to see exactly what goes to Shelby County.</p></div>'}</div></div>`}
+function fsPreview(c){const p=P(c.pid),rep=fsRep(),T=fsToday(),nm=esc(fullName(p));
+  return `<div class="card"><h3>Cover letter</h3><div style="background:#fff;color:#1b2620;border:1px solid #d8d2c0;border-radius:8px;padding:16px;font-size:14px;margin-top:8px">
+  <div style="display:flex;gap:10px;align-items:center;border-bottom:2px solid #1f4d3a;padding-bottom:8px;margin-bottom:10px"><img src="${LOGO}" alt="" style="height:34px"><div><b>Warriors Center Memphis</b><div style="font-size:12px">642 Semmes Street, Memphis, TN 38111</div></div></div>
+  ${fmt(T)}<br><br>Shelby County SNAP Office<br><br><b>Re: SNAP application for ${nm}</b><br><br>Enclosed is a SNAP application for ${nm}, who has resided at Warriors Center Memphis since ${fmt(p.entry)}. As the center’s authorized representative, I will complete the phone interview and receive notices on the applicant’s behalf. Please contact me with any questions.<br><br>Sincerely,<br><br><span style="font:italic 22px 'Brush Script MT','Segoe Script',cursive;color:#1b2a4a">${esc(rep)}</span><br>${esc(rep)}<br>Authorized Representative, Warriors Center Memphis</div>
+  <h3 style="margin-top:14px">Email</h3><div style="border:1px solid var(--line);border-radius:10px;margin-top:8px;font-size:14px">
+  <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">To:</span> Tracy, designated contact, Shelby County SNAP</div>
+  <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">Cc:</span> Tracy’s supervisor; Tracy’s backup</div>
+  <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><span class="mut">Subject:</span> SNAP application: ${nm}, Warriors Center Memphis</div>
+  <div style="padding:12px">Good morning, Tracy,<br><br>Attached are a SNAP application and cover letter for ${nm}, a resident of Warriors Center Memphis. I am the authorized representative and will take the interview call.<br><br>Thank you,<br>${esc(rep)}<div style="margin-top:10px"><span class="pill">PDF  Cover letter</span> <span class="pill">PDF  ${esc((p.pk&&p.pk.snap&&p.pk.snap.file)||'SNAP application')}</span> <span class="pill g">Encrypted</span></div></div></div>
+  <p class="sm mut" style="margin-top:8px">Contacts live in settings, so a staff change at the county office is a one-line edit. Encryption depends on the license tier and on Shelby County opening encrypted mail (open decision). The demo does not send email.</p>
+  <button class="pri" data-send="${c.pid}" style="margin-top:6px">Send to Shelby County</button></div>`}
+
+function fsOversight(all){const by={};all.filter(a=>P(a.pid)&&(P(a.pid).active||a.code==='ret')).forEach(a=>{const k=a.who.split(',')[0];(by[k]=by[k]||[]).push(a)});
+  const c=fsActive(),cnt=f=>c.filter(f).length,red=all.filter(a=>a.lvl==='b').length;
+  return `<div class="tiles"><div class="tile"><b>${all.length}</b>items need action</div><div class="tile"><b style="color:${red?'var(--bad)':'var(--ev)'}">${red}</b>overdue</div><div class="tile"><b>${cnt(x=>!x.award&&x.benefit!=='Not receiving')}</b>applications in progress</div><div class="tile"><b>${cnt(x=>x.holds.some(h=>!h.closed))}</b>on hold</div><div class="tile"><b>${cnt(x=>x.award&&x.award.cont&&!x.endConf)}</b>end dates unknown</div><div class="tile"><b>${all.filter(a=>a.code.startsWith('run')).length}</b>cards not run this month</div></div>
+  <div class="two"><div class="card"><h3>Who needs to act</h3><p class="sm mut">The assistant director runs the cards and the representative sends applications. This view checks their work.</p>
+  ${Object.entries(by).map(([k,L])=>`<h4 style="margin:12px 0 4px">${esc(k)} (${L.length})</h4>${L.sort((a,b)=>(a.lvl==='b'?0:1)-(b.lvl==='b'?0:1)).map(a=>`<div class="li"><span class="pill ${a.lvl}">${a.lvl==='b'?'Overdue':'Due'}</span><span class="grow"><b>${fsName(a.pid)}</b><div class="sm mut">${esc(a.t)}</div></span><button data-fc="${a.pid}">Open</button></div>`).join('')}`).join('')||'<p class="mut">Nothing needs action.</p>'}</div>
+  <div class="card"><h3>Alerts sent</h3><p class="sm mut">Sent by text and email the moment a deadline arrives, not in the twice-daily digest. Move the demo clock to add more.</p>${S.fs.feed.slice(0,30).map(f=>`<div class="li"><span class="pill ${f.lvl}">${fsT(f.at)}</span><span class="grow sm">${esc(f.t)}<div class="mut">To: ${esc(f.to)}</div></span></div>`).join('')||'<p class="mut">No new alerts since the demo started.</p>'}</div></div>`}
+
+function fsMetricsMemphis(inc){const ym=fsYM();
+  const ppl=active().filter(p=>p.bed&&R(B(p.bed).room).loc==='Center'&&(inc||p.role==='Resident'||p.role==='Recharge'));
+  fsEnsure();const cs=ppl.map(p=>S.fs.cases[p.id]||fsNew(p.id,fsNow()));
+  const rec=cs.filter(c=>c.benefit==='Receiving'),notEl=cs.filter(c=>c.benefit==='Not receiving'&&FS_NOTELIG.includes(c.reason));
+  const wait=cs.filter(c=>c.sentAt&&!c.award&&c.benefit!=='Not receiving');
+  const all=Object.values(S.fs.cases);
+  const reasons={};cs.filter(c=>c.benefit==='Not receiving').forEach(c=>reasons[c.reason]=(reasons[c.reason]||0)+1);
+  return {inh:ppl.length,rec:rec.length,elig:ppl.length-notEl.length,wait:wait.length,waitDays:wait.length?Math.round(wait.reduce((a,c)=>a+fsAgo(fsDay(c.sentAt)),0)/wait.length):0,
+    na48:cs.filter(c=>!c.sentAt&&c.benefit!=='Not receiving'&&(fsNow()-c.arrivedAt)/FS_HR>48).length,notRec:cs.filter(c=>c.benefit==='Not receiving').length,reasons,
+    drawer:all.filter(c=>c.card.st==='In drawer').length,waitCard:cs.filter(c=>c.award&&c.benefit==='Receiving'&&c.card.st!=='In drawer').length,ret:all.filter(c=>c.exitDate&&c.card.st==='In drawer').length,
+    holds:cs.filter(c=>c.holds.some(h=>!h.closed)).length,endU:cs.filter(c=>c.award&&c.award.cont&&!c.endConf).length,ren:cs.filter(c=>{const e=fsEnd(c);return e&&!c.renew&&fsUntil(e)<=60}).length,
+    award:rec.reduce((a,c)=>a+c.award.amt,0),run:all.reduce((a,c)=>a+(c.runs[ym]?c.runs[ym].amt:0),0),notRun:rec.filter(c=>!c.runs[ym]).reduce((a,c)=>a+c.award.amt,0)}}
+function fsMetricsFake(cn,inc){const R0=rng(cn.length*131+7),o=NET.out[cn].occ,inh=inc?o:Math.round(o*.82),notEl=Math.max(1,Math.round(inh*.06)),rec=Math.round((inh-notEl)*(.78+R0()*.12)),wait=Math.max(0,Math.round(inh*.08)),dom=fsDOM();
+  const notRec=Math.max(notEl,inh-rec-wait-1),award=rec*Math.round(255+R0()*30),runShare=Math.min(1,dom/20)*(.85+R0()*.1);
+  return {inh,rec,elig:inh-notEl,wait,waitDays:4+Math.round(R0()*6),na48:Math.round(R0()*2),notRec,reasons:{'Application denied':Math.max(0,notEl-1),'Declined to apply':Math.round(notRec*.3),'Staff or graduate managing own benefits':inc?Math.round(notRec*.3):0},
+    drawer:rec+Math.round(R0()*2),waitCard:Math.round(R0()*3),ret:Math.round(R0()*2),holds:Math.round(R0()*3),endU:Math.round(R0()*3),ren:2+Math.round(R0()*4),award,run:Math.round(award*runShare),notRun:Math.round(award*(1-runShare))}}
+function fsReport(){const ex=isExec(),cs=ex?CENTERS.map(c=>c.n):['Memphis'],sel=ex?(ui.fsRc||'All'):'Memphis',inc=!!S.fs.incStaff;
+  const show=sel==='All'?cs:[sel];const M=show.map(c=>c==='Memphis'?fsMetricsMemphis(inc):fsMetricsFake(c,inc));
+  if(show.length>1){const t={};Object.keys(M[0]).forEach(k=>{if(k==='reasons'){t.reasons={};M.forEach(m=>Object.entries(m.reasons).forEach(([r,n])=>t.reasons[r]=(t.reasons[r]||0)+n))}else if(k==='waitDays')t.waitDays=Math.round(M.reduce((a,m)=>a+m.waitDays,0)/M.length);else t[k]=M.reduce((a,m)=>a+m[k],0)});M.push(t)}
+  const cols=show.length>1?[...show,'Total']:show;
+  const rows=[['Residents in house','inh'],['Receiving food stamps','rec'],['Coverage of eligible residents',m=>m.elig?Math.round(m.rec/m.elig*100)+'%':'–'],['Applied, waiting on a decision','wait'],['Average days waiting','waitDays'],['Not yet applied after 48 hours','na48'],['Not receiving','notRec'],['Cards in the drawer','drawer'],['Approved, waiting on the card','waitCard'],['Cards awaiting return after departure','ret'],['Cases on hold','holds'],['End dates unknown','endU'],['Renewals due in the next 60 days','ren'],['Monthly benefits, total',m=>fsMoney(m.award)],['Run so far this month',m=>fsMoney(m.run)],['Not yet run this month',m=>fsMoney(m.notRun)]];
+  const val=(m,r)=>typeof r[1]==='function'?r[1](m):m[r[1]];
+  const reasons=[...new Set(M.flatMap(m=>Object.keys(m.reasons)))];
+  return `<div class="row noprint" style="margin-bottom:12px">${ex?`<div class="locs" style="margin:0">${['All',...cs].map(x=>`<button data-frc="${x}" class="${sel===x?'on':''}">${x==='All'?'All centers':x}</button>`).join('')}</div>`:''}<span class="grow"></span><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="incs" style="width:20px;min-height:20px"${inc?' checked':''}> Count staff and graduates as in house</label><button id="fscp">Copy for Excel</button></div><p class="sm mut noprint" id="fscpm" style="margin:-6px 0 10px"></p>
+  ${ex?'':'<p class="sm mut noprint">Signed in as the Memphis Bootcamp Director, so only Memphis is shown. David sees every center here, any time, under Viewing as: Executive.</p>'}
+  <div class="card"><h3>Food stamp report · ${sel==='All'?'All centers':esc(sel)} · ${fmt(fsToday())}</h3><p class="sm mut">Replaces the figures each executive director now compiles for the monthly meeting. Calculated from the registry, so every center counts the same way. ${inc?'Staff and graduates living in the center are counted.':'Residents only; staff and graduates are excluded (open decision for David).'}</p>
+  <div class="scroll"><table><thead><tr><th>Measure</th>${cols.map(c=>`<th style="text-align:right">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td>${M.map((m,i)=>`<td style="text-align:right${cols[i]==='Total'?';font-weight:600':''}">${esc(val(m,r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <h3 style="margin-top:16px">Not receiving, by reason</h3><div class="scroll"><table><thead><tr><th>Reason</th>${cols.map(c=>`<th style="text-align:right">${esc(c)}</th>`).join('')}</tr></thead><tbody>${reasons.map(r=>`<tr><td>${esc(r)}</td>${M.map(m=>`<td style="text-align:right">${m.reasons[r]||0}</td>`).join('')}</tr>`).join('')||'<tr><td class="mut">None</td></tr>'}</tbody></table></div>
+  <p class="sm mut" style="margin-top:10px">Coverage counts residents who could receive benefits: denied applications and staff managing their own benefits are left out of the denominator. ${show.some(c=>c!=='Memphis')?'Centers other than Memphis show made-up figures.':''}</p></div>`}
+
+function fsWire(){const v=V(),c=ui.fsCase&&S.fs.cases[ui.fsCase],T=fsToday(),err=t=>{const e=$('#fsErr');if(e){e.textContent=t;e.style.display='block'}},done=()=>{save();fs()};
+  v.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{const k=S.fs.cases[b.dataset.run],amt=parseFloat(v.querySelector(`[data-amt="${b.dataset.run}"]`).value)||k.award.amt;k.runs[fsYM()]={date:T,amt};fsLog(k,`Card run at the POS machine: ${fsMoney(amt)}${amt!==k.award.amt?' (award is '+fsMoney(k.award.amt)+')':''}`);done()});
+  v.querySelectorAll('[data-ret]').forEach(b=>b.onclick=()=>{const k=S.fs.cases[b.dataset.ret];k.card={st:'Returned at departure',date:T};fsLog(k,'Card returned after departure');done()});
+  v.querySelectorAll('[data-ff]').forEach(b=>b.onclick=()=>{ui.fsF=b.dataset.ff;fs()});
+  v.querySelectorAll('[data-cf]').forEach(i=>i.onchange=()=>{const n=+i.value;if(n>=0){S.fs.cfg[i.dataset.cf]=n;done()}});
+  v.querySelectorAll('[data-frc]').forEach(b=>b.onclick=()=>{ui.fsRc=b.dataset.frc;fs()});
+  if($('#incs'))$('#incs').onchange=e=>{S.fs.incStaff=e.target.checked;done()};
+  if($('#fscp'))$('#fscp').onclick=()=>{const t=[...v.querySelectorAll('table')].map(tb=>[...tb.rows].map(r=>[...r.cells].map(c=>c.innerText).join('\t')).join('\n')).join('\n\n');try{navigator.clipboard.writeText(t).then(()=>$('#fscpm').textContent='Copied. Paste into Excel, or print from there for the meeting.',()=>$('#fscpm').textContent='Copy was blocked here.')}catch(e){$('#fscpm').textContent='Copy was blocked here.'}};
+  if($('#away'))$('#away').onchange=e=>{S.fs.away=e.target.checked;S.fs.feed.unshift({at:fsNow(),lvl:'w',to:e.target.checked?'Eric Barnett':'Matthew Hutchinson',t:e.target.checked?'Matthew marked away: Memphis applications and interviews now route to Eric':'Matthew is back: Memphis queue returns to Matthew'});done()};
+  v.querySelectorAll('[data-prev]').forEach(b=>b.onclick=()=>{ui.fsPrev=b.dataset.prev;fs()});
+  v.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>{const k=S.fs.cases[b.dataset.send];k.sentAt=fsNow();k.sentBy=fsRep();k.benefit='Applied';fsLog(k,'Sent to Shelby County SNAP office with cover letter (encrypted email)',fsRep());ui.fsPrev=null;done()});
+  v.querySelectorAll('[data-ivq]').forEach(b=>b.onclick=()=>{const k=S.fs.cases[b.dataset.ivq];k.interview={date:T,outcome:'Completed'};fsLog(k,'Phone interview completed',fsRep());done()});
+  if($('[data-fsback]'))$('[data-fsback]').onclick=()=>{ui.fsCase=null;fs()};
+  if(!c)return;
+  const pk2=v.querySelector('[data-pkl2]');if(pk2)pk2.onclick=()=>{ui.pkP=pk2.dataset.pkl2;ui.pkMode='check'};
+  if($('[data-ready]'))$('[data-ready]').onclick=()=>{c.readyAt=fsNow();fsLog(c,'Application completed and sent to the authorized representative','Bootcamp director');done()};
+  if($('[data-gorep]'))$('[data-gorep]').onclick=()=>{ui.fsTab='rep';ui.fsCase=null;ui.fsPrev=c.pid;fs()};
+  if($('[data-reopen]'))$('[data-reopen]').onclick=()=>{c.benefit=c.award?'Receiving':c.sentAt?'Applied':'Not yet applied';fsLog(c,'Case reopened (was not receiving: '+c.reason+')');c.reason='';c.note='';done()};
+  if($('[data-iv]'))$('[data-iv]').onclick=()=>{const d=$('#iv_d').value,o=$('#iv_o').value;if(!d)return err('Enter the interview date.');c.interview={date:d,outcome:o};fsLog(c,'Phone interview: '+o.toLowerCase(),fsRep());done()};
+  if($('#aw_t'))$('#aw_t').onchange=()=>{$('#aw_ew').style.display=$('#aw_t').value==='cont'?'none':''};
+  if($('[data-aw]'))$('[data-aw]').onclick=()=>{const d=$('#aw_d').value,a=parseFloat($('#aw_a').value),f=parseInt($('#aw_f').value),t=$('#aw_t').value,e=$('#aw_e').value;
+    if(!d||!a||!f||f<1||f>31||!t)return err('The award letter needs its date, the monthly amount, the funding day, and whether it shows an end date.');
+    if(t==='new'&&!e)return err('A new case letter lists an end date. Enter it.');
+    c.award={date:d,amt:a,fund:f,end:t==='new'?e:null,cont:t==='cont'};c.benefit='Receiving';fsLog(c,`Award letter recorded: ${fsMoney(a)} a month, funds on the ${fsOrd(f)}, ${t==='cont'?'continuing case, end date unknown':'ends '+fmt(e)}`);done()};
+  if($('[data-ec2]'))$('[data-ec2]').onclick=()=>{const d=$('#ec_d').value;if(!d)return err('Enter the end date the SNAP office gave.');c.endConf={date:d,by:$('#ec_b').value,how:'Call to SNAP office'};fsLog(c,'End date confirmed by call to the SNAP office: '+fmt(d),$('#ec_b').value);done()};
+  if($('[data-rn]'))$('[data-rn]').onclick=()=>{const s=$('#rn_s').value,e=$('#rn_e').value;if(!s||!e)return err('Enter the date submitted and the new end date.');c.renew={sub:s,newEnd:e};fsLog(c,'Renewal submitted; new end date '+fmt(e));done()};
+  if($('[data-cs]'))$('[data-cs]').onclick=()=>{const s=$('#cs').value;if(s!==c.card.st){c.card={st:s,date:T};fsLog(c,'Card status: '+s.toLowerCase())}done()};
+  if($('[data-nr]'))$('[data-nr]').onclick=()=>{const r=$('#nr_r').value,n=$('#nr_n').value.trim();if(!r)return err('Choose a reason.');if(r==='Other'&&!n)return err('Other needs a note explaining why.');c.benefit='Not receiving';c.reason=r;c.note=n;fsLog(c,'Marked not receiving: '+r.toLowerCase()+(n?' ('+n+')':''));done()};
+  if($('[data-ho]'))$('[data-ho]').onclick=()=>{const t=$('#ho_t').value,s=$('#ho_s').value,d=$('#ho_d').value;
+    if(t==='os'){if(FS_INFO.includes(s))return err('Choose the state for an open case.');c.holds.push({id:'h'+Date.now(),type:'os',state:s,added:T,called:null,confirmed:null});fsLog(c,'Hold added: open SNAP case in '+s)}
+    else{if(!FS_INFO.includes(s))return err('Choose what the state is asking for.');if(!d)return err('Enter the response due date from the letter.');c.holds.push({id:'i'+Date.now(),type:'info',what:s,received:T,due:d,sent:null,chaser:'Assistant director'});fsLog(c,`State request logged: ${s.toLowerCase()}, due ${fmt(d)}`)}done()};
+  v.querySelectorAll('[data-hc]').forEach(b=>b.onclick=()=>{const h=c.holds.find(x=>x.id===b.dataset.hc);h.confirmed=T;h.closed=true;if(!h.called)h.called=T;fsLog(c,'Hold closed: '+h.state+' case confirmed closed');done()});
+  v.querySelectorAll('[data-hs]').forEach(b=>b.onclick=()=>{const h=c.holds.find(x=>x.id===b.dataset.hs);h.sent=T;h.closed=true;fsLog(c,'Hold closed: response sent for '+h.what.toLowerCase());done()});
+  v.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{const p=P(c.pid);$('#fsLetter').innerHTML=`<div class="card" style="margin-top:12px"><h3>Residency letter, generated</h3><div style="background:#fff;color:#1b2620;border:1px solid #d8d2c0;border-radius:8px;padding:16px;font-size:14px;margin-top:8px"><div style="display:flex;gap:10px;align-items:center;border-bottom:2px solid #1f4d3a;padding-bottom:8px;margin-bottom:10px"><img src="${LOGO}" alt="" style="height:34px"><b>Warriors Center Memphis</b></div>${fmt(T)}<br><br>To whom it may concern:<br><br>This letter confirms that ${esc(fullName(p))} has resided at Warriors Center Memphis, 642 Semmes Street, Memphis, TN 38111, since ${fmt(p.entry)}, and resides here today.<br><br>Sincerely,<br>Executive Director, Warriors Center Memphis</div><p class="sm mut">On the center’s letterhead, ready to sign and send. The demo does not save files.</p></div>`});
+}
+
 /* ---------- state ---------- */
-const KEY='wc_registry_demo_v6';
+const KEY='wc_registry_demo_v7';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.persons)S=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -597,7 +888,7 @@ const addHist=(id,t,by)=>S.hist.push({d:TODAY,id,t,by:by||'Bootcamp director'});
 const active=()=>Object.values(S.persons).filter(p=>p.active);
 
 /* ---------- router ---------- */
-const views={exec,today,arrival,packet,beds,residents,scan,events,reports,badges,setup};
+const views={exec,today,arrival,packet,beds,residents,fs,scan,events,reports,badges,setup};
 let ui={loc:'Center',sel:null,pend:[],warnReason:'',arr:{step:1},prof:null,q:'',session:null,last:null,setupLoc:'Center',census:false};
 function go(){if(S.role==='staff'&&location.hash!=='#events'){location.hash='#events';return}if(document.body.classList.contains('locked')&&location.hash!=='#packet'){location.hash='#packet';return}const h=(location.hash||'#today').slice(1);const v=views[h]?h:'today';document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));views[v]();}
 window.addEventListener('hashchange',go);
@@ -631,6 +922,7 @@ function today(){
   <div class="card"><h3>Approved at the Monday meeting</h3><p class="sm mut">Rank-ups approved by executive staff, waiting for the house meeting.</p>
   ${appr.length?appr.map(p=>`<div class="li">${av(p)}<div class="grow"><b>${esc(fullName(p))}</b><div class="sm mut">${esc(p.rank)} → ${p.approved}${GATE[p.approved]&&(p.sl??0)<GATE[p.approved]?' · <span class="pill w">gate check needed</span>':''}</div></div><button data-open="${p.id}">Open</button></div>`).join(''):'<p class="mut">None waiting.</p>'}
   <h3 style="margin-top:16px">Needs attention</h3>
+  ${fsTodayLine()}
   ${a.filter(p=>!p.bed).map(p=>`<div class="li"><span class="pill w">No bed</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
   ${a.filter(p=>p.bed&&B(p.bed).pos==='Cot').map(p=>`<div class="li"><span class="pill w">On a cot</span><span class="grow">${esc(fullName(p))}</span><a href="#beds">Bed Census</a></div>`).join('')}
   ${(S.events||[]).filter(e=>e.date>TODAY&&e.rosters.Memphis&&e.rosters.Memphis.status==='Draft').map(e=>`<div class="li"><span class="pill w">Event roster</span><span class="grow">${esc(e.name)} · ${fmt(e.date)} · ${e.rosters.Memphis.ids.length} of ${(e.needs.Memphis||[0,0]).reduce((x,y)=>x+y,0)} assigned</span><a href="#events" data-evl="${e.id}">Open</a></div>`).join('')}
@@ -772,7 +1064,7 @@ function profile(p){
   <tr><th>Role</th><td>${esc(p.role)}</td></tr><tr><th>Rank</th><td>${esc(p.rank)}${p.approved?` <span class="pill g">${p.approved} approved Monday</span>`:''}</td></tr>
   ${isRes?`<tr><th>Spiritual level</th><td>SL${p.sl??0}</td></tr>`:''}
   <tr><th>Bed</th><td>${esc(bedName(p.bed))} <a href="#beds" id="mb">Move</a></td></tr>
-  <tr><th>Entered</th><td>${fmt(p.entry)} · ${daysBetween(p.entry,TODAY)} days</td></tr>
+  <tr><th>Entered</th><td>${fmt(p.entry)} · ${daysBetween(p.entry,TODAY)} days</td></tr><tr><th>Food stamps</th><td>${fsProfileCell(p)}</td></tr>
   ${p.rank==='Bootcamp'||p.rank==='PRE'?`<tr><th>Bootcamp class days</th><td><b>${p.classDays}</b> of ${p.role==='Recharge'?10:20}</td></tr>`:''}
   <tr><th>Classes scanned</th><td>${att}</td></tr>${p.pk?`<tr><th>Intake packet</th><td>${pkCount(p)} of ${PK.length} <a href="#packet" id="opk">Open</a></td></tr>`:''}
   <tr><th>Eligible to lead events</th><td><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="cl" style="width:20px;min-height:20px"${p.canLead?' checked':''}> ${p.canLead?'Yes':'No'}${p.payType==='Payroll'?' · paid hourly through payroll':''}</label></td></tr><tr><th>Needs lower bunk</th><td><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="lw" style="width:20px;min-height:20px"${p.low?' checked':''}> ${p.low?'Yes':'No'}</label></td></tr>
